@@ -566,12 +566,12 @@
         const baseline = top + L.ink;
         drawLogo(L, left, baseline);
         drawWeather(M, left, baseline + gap + M.h / 2, v.direction);
-        drawCoords(M.fs);
+        drawCoords(M.fs, v);
       } else {
         drawLogo(L, left, lo.cy + L.ink / 2);
         const M = weatherMetrics(v, null);
         drawWeather(M, we.cx - M.rowW / 2, we.cy, v.direction);
-        drawCoords(M.fs);
+        drawCoords(M.fs, v);
       }
     }
 
@@ -579,15 +579,15 @@
     const COORDS = '38.0171° N, 12.5074° E';
     const COORDS_BOTTOM = 164; // px dal bordo inferiore
     // Posizione fissa: bordo sinistro del blocco nella posizione predefinita (scala 180%, centrato)
-    function defaultCoordsLeft() {
+    function defaultCoordsLeft(v) {
       const keep = items.logo.scale;
       items.logo.scale = 1.8;
-      const maxW = logoMetrics({ gusts: null }).maxW;
+      const maxW = logoMetrics(v).maxW;
       items.logo.scale = keep;
       return W / 2 - maxW / 2;
     }
-    function drawCoords(fs) {
-      const baseLeft = defaultCoordsLeft(); // prima del carattere: logoMetrics cambia ctx.font
+    function drawCoords(fs, v) {
+      const baseLeft = defaultCoordsLeft(v); // prima del carattere: logoMetrics cambia ctx.font
       setWeatherFont(fs); // stesso carattere, corpo e spaziatura dei dati meteo
       const m = ctx.measureText(COORDS);
       const w = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
