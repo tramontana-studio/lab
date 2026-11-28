@@ -9,7 +9,7 @@ Open `index.html` in Chrome. No build step, no install.
 - **Video**: load any video (drag and drop or button). It is cropped to 9:16 from the centre. Brightness and contrast can be adjusted.
 - **Logo**: the letters of "tramontana" spread and close with the wind, using the same logic as the wordmark on the website. Gusts set how far they open, wind speed sets how fast they move.
 - **Weather line**: date (dd.mm.yyyy), time (CET/CEST), temperature, a wind arrow and the wind speed. By default it is exactly as wide as the logo container and sits below it. Logo and weather line are centred as one block.
-- **Coordinates**: at the bottom, 164 px from the bottom edge at a fixed 28 px size, left-aligned with the logo block (they follow it horizontally only).
+- **Coordinates**: fixed at the bottom, 164 px from the bottom edge at a 28 px size, aligned with the left edge of the block in its default position. They never move with the block.
 - **Layout**: logo and weather line always move and resize together as one block. Drag it on the preview, resize it with the corner square or the slider. While dragging, 1 px dotted magenta smart guides appear and snap to the frame's centre and edges and to the coordinates' height.
 - **Data**:
   - *Live*: current Trapani conditions from [Open-Meteo](https://open-meteo.com), refreshed every 5 minutes.
