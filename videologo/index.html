@@ -190,7 +190,7 @@
         <div class="row2">
           <label class="field"><span>Direzione</span>
             <select id="mDirName">
-              <option value="">Altro</option>
+              <option value="">—</option>
               <option value="0">N · Tramontana</option>
               <option value="45">NE · Grecale</option>
               <option value="90">E · Levante</option>
@@ -979,7 +979,8 @@
 
     function syncDirSelect() {
       const d = data.direction;
-      dirSelect.value = Number.isFinite(d) && norm360(d) % 45 === 0 ? String(norm360(d)) : '';
+      // Approssima al vento più vicino (settori di 45°); i gradi esatti restano nel campo accanto
+      dirSelect.value = Number.isFinite(d) ? String((Math.round(norm360(d) / 45) % 8) * 45) : '';
     }
     function syncManualUi() {
       for (const [k, el] of Object.entries(mInputs)) {
