@@ -744,7 +744,7 @@
       $('dropHint').hidden = true;
       readVideoDate(file).then(applyVideoDate).catch(() => applyVideoDate(null));
       readVideoLocation(file).then(applyVideoCoords).catch(() => applyVideoCoords(null));
-      analyseSky(currentUrl);
+      startSkyAnalysis();
     }
 
     // ---------- Data e ora di registrazione dai metadati del video ----------
@@ -918,6 +918,7 @@
     }));
     document.querySelectorAll('#swatches input').forEach((el, i) => el.addEventListener('input', () => {
       const v = el.value;
+      skyToken++; // l'utente sceglie: l'analisi automatica si ferma
       sky.colors[i] = [1, 3, 5].map((k) => parseInt(v.slice(k, k + 2), 16));
       renderSkyUi();
     }));
@@ -930,10 +931,16 @@
       v.currentTime = time;
     });
 
+    const SKY_W = 108, SKY_H = 192;
+    const skyCanvas = document.createElement('canvas');
+    skyCanvas.width = SKY_W; skyCanvas.height = SKY_H;
+    const skyCtx = skyCanvas.getContext('2d', { willReadFrequently: true });
+    let skyAcc = null, skyToken = 0;
+
     // Cielo = la zona liscia collegata al bordo superiore: si parte dall'alto e si scende finché il colore
     // cambia piano; edifici, alberi e monti hanno bordi netti e restano fuori.
     function skyMask(d, W_, H_) {
-      const T = 14, mask = new Uint8Array(W_ * H_), queue = new Int32Array(W_ * H_);
+      const T = 22, mask = new Uint8Array(W_ * H_), queue = new Int32Array(W_ * H_);
       const dist = (i, j) => Math.hypot(d[i * 4] - d[j * 4], d[i * 4 + 1] - d[j * 4 + 1], d[i * 4 + 2] - d[j * 4 + 2]);
       // colore tipico della cima, per scartare punti di partenza che non sono cielo (rami, tetti)
       const med = [0, 1, 2].map((ch) => {
@@ -943,7 +950,7 @@
       let head = 0, tail = 0;
       for (let x = 0; x < W_; x++) {
         const i = x * 4;
-        if (Math.hypot(d[i] - med[0], d[i + 1] - med[1], d[i + 2] - med[2]) < 40) { mask[x] = 1; queue[tail++] = x; }
+        if (Math.hypot(d[i] - med[0], d[i + 1] - med[1], d[i + 2] - med[2]) < 70) { mask[x] = 1; queue[tail++] = x; }
       }
       while (head < tail) {
         const p = queue[head++], px = p % W_, py = (p / W_) | 0;
@@ -955,57 +962,40 @@
       return mask;
     }
 
-    let skyToken = 0;
-    async function analyseSky(url) {
-      const token = ++skyToken;
-      $('skyHint').textContent = 'Analizzo il cielo del video…';
-      const probe = document.createElement('video');
-      probe.muted = true; probe.playsInline = true; probe.preload = 'auto'; probe.src = url;
-      try {
-        await new Promise((res, rej) => {
-          probe.addEventListener('loadeddata', res, { once: true });
-          probe.addEventListener('error', rej, { once: true });
-          setTimeout(rej, 8000);
-        });
-        const SW = 108, SH = 192;
-        const c = document.createElement('canvas'); c.width = SW; c.height = SH;
-        const g = c.getContext('2d', { willReadFrequently: true });
-        const span = Math.min(probe.duration || 1, SKY_SPAN);
-        const sums = new Float64Array(SH * 3), cnt = new Float64Array(SH); // solo pixel di cielo, per riga
-        let frames = 0;
-        for (const f of [0.04, 0.2, 0.36, 0.52, 0.68, 0.84, 0.96]) {
-          await seekTo(probe, f * span);
-          if (token !== skyToken) return;
-          const sc = Math.max(SW / probe.videoWidth, SH / probe.videoHeight); // stesso ritaglio 9:16 dell'anteprima
-          const w = probe.videoWidth * sc, h = probe.videoHeight * sc;
-          g.drawImage(probe, (SW - w) / 2, (SH - h) / 2, w, h);
-          const d = g.getImageData(0, 0, SW, SH).data;
-          const mask = skyMask(d, SW, SH);
-          for (let y = 0; y < SH; y++) {
-            for (let x = 0; x < SW; x++) {
-              if (!mask[y * SW + x]) continue;
-              const i = (y * SW + x) * 4;
-              sums[y * 3] += d[i]; sums[y * 3 + 1] += d[i + 1]; sums[y * 3 + 2] += d[i + 2];
-              cnt[y]++;
-            }
-          }
-          frames++;
+
+    // Prende un fotogramma dal video in riproduzione (niente video nascosto: su iPhone i video fuori dalla pagina non danno immagini)
+    function ingestSkyFrame() {
+      const sc = Math.max(SKY_W / video.videoWidth, SKY_H / video.videoHeight); // stesso ritaglio 9:16 dell'anteprima
+      const w = video.videoWidth * sc, h = video.videoHeight * sc;
+      skyCtx.drawImage(video, (SKY_W - w) / 2, (SKY_H - h) / 2, w, h);
+      const d = skyCtx.getImageData(0, 0, SKY_W, SKY_H).data;
+      const mask = skyMask(d, SKY_W, SKY_H);
+      const A = skyAcc;
+      for (let y = 0; y < SKY_H; y++) {
+        for (let x = 0; x < SKY_W; x++) {
+          const i = (y * SKY_W + x) * 4;
+          A.all[y * 3] += d[i]; A.all[y * 3 + 1] += d[i + 1]; A.all[y * 3 + 2] += d[i + 2]; A.allN[y]++;
+          if (!mask[y * SKY_W + x]) continue;
+          A.sums[y * 3] += d[i]; A.sums[y * 3 + 1] += d[i + 1]; A.sums[y * 3 + 2] += d[i + 2]; A.cnt[y]++;
         }
-        if (!frames) throw new Error('nessun fotogramma');
-        const cover = (y) => cnt[y] / (SW * frames);
-        // media dei soli pixel di cielo nelle righe [a, b)
-        const avg = (a0, b0) => {
-          const s = [0, 0, 0]; let n = 0;
-          for (let y = Math.max(0, a0); y < Math.min(SH, b0); y++) { s[0] += sums[y * 3]; s[1] += sums[y * 3 + 1]; s[2] += sums[y * 3 + 2]; n += cnt[y]; }
-          return n ? s.map((v) => v / n) : null;
-        };
-        // Ultima riga di cielo: finché almeno il 30% della riga è cielo
-        let last = -1;
-        for (let y = 0; y < SH; y++) {
-          if (cover(y) >= 0.3) last = y; else if (y > last + 6) break;
-        }
-        if (last < 7) throw new Error('nessun cielo');
-        // Se il cielo sfuma in qualcosa di molto diverso (mare, terra), taglia dove il colore salta
+      }
+      A.frames++;
+    }
+
+    function computeSky() {
+      const A = skyAcc, SH = SKY_H;
+      const mean = (S, N, a0, b0) => {
+        const s = [0, 0, 0]; let n = 0;
+        for (let y = Math.max(0, a0); y < Math.min(SH, b0); y++) { s[0] += S[y * 3]; s[1] += S[y * 3 + 1]; s[2] += S[y * 3 + 2]; n += N[y]; }
+        return n ? s.map((v) => v / n) : null;
+      };
+      const avg = (a0, b0) => mean(A.sums, A.cnt, a0, b0);
+      const cover = (y) => A.cnt[y] / (SKY_W * A.frames);
+      let last = -1;
+      for (let y = 0; y < SH; y++) { if (cover(y) >= 0.25) last = y; else if (y > last + 8) break; }
+      let skyH, found = last >= 7;
+      if (found) {
+        // se il cielo sfuma in qualcosa di molto diverso (mare, terra), taglia dove il colore salta
         let cut = last + 1, best = 0;
         for (let y = Math.round(last * 0.2) + 3; y <= last - 2; y++) {
           const a1 = avg(y - 3, y), b1 = avg(y, y + 3);
@@ -1013,26 +1003,43 @@
           const dist = Math.hypot(a1[0] - b1[0], a1[1] - b1[1], a1[2] - b1[2]);
           if (dist > best) { best = dist; cut = y; }
         }
-        const skyH = best >= 24 ? Math.max(8, cut - 1) : last + 1;
-        const band = Math.max(1, Math.round(skyH * 0.05));
-        const colors = [0, 1 / 3, 2 / 3, 1].map((f) => {
-          const cy = Math.round(f * (skyH - 1));
-          for (let k = band; k < skyH; k += band) { // allarga la fascia se non ci sono pixel di cielo
-            const col = avg(cy - k, cy + k + 1);
-            if (col) return col;
-          }
-          return avg(0, SH) || [0, 0, 0];
-        });
-        if (token !== skyToken) return;
-        sky = { colors, horizon: skyH / SH, ready: true };
-        renderSkyUi();
-        $('skyHint').textContent = `Gradiente a 4 colori dal solo cielo (primi ${Math.round(skyH / SH * 100)}% del fotogramma, senza edifici, alberi o mare). Tocca un colore per correggerlo.`;
-      } catch (_) {
-        if (token !== skyToken) return;
-        $('skyHint').textContent = 'Non trovo il cielo in questo video: scegli tu i 4 colori toccando i quadrati.';
-      } finally {
-        probe.removeAttribute('src'); probe.load();
+        skyH = best >= 30 ? Math.max(8, cut - 1) : last + 1;
+      } else {
+        skyH = Math.round(SH * 0.4); // nessun cielo riconoscibile: uso la parte alta del fotogramma
       }
+      const pick = (a0, b0) => (found ? avg(a0, b0) : mean(A.all, A.allN, a0, b0));
+      const band = Math.max(1, Math.round(skyH * 0.05));
+      const colors = [0, 1 / 3, 2 / 3, 1].map((f) => {
+        const cy = Math.round(f * (skyH - 1));
+        for (let k = band; k < SH; k += band) {
+          const col = pick(cy - k, cy + k + 1);
+          if (col) return col;
+        }
+        return [0, 0, 0];
+      });
+      sky = { colors, horizon: skyH / SH, ready: true };
+      renderSkyUi();
+      $('skyHint').textContent = found
+        ? `Gradiente a 4 colori dal solo cielo (primi ${Math.round(skyH / SH * 100)}% del fotogramma, senza edifici, alberi o mare). Tocca un colore per correggerlo.`
+        : 'Cielo non riconosciuto: uso la parte alta del fotogramma. Tocca un colore per correggerlo.';
+    }
+
+    // Campiona il video mentre scorre (fino a 8 fotogrammi, nei primi 10 s) e aggiorna il gradiente a ogni campione
+    function startSkyAnalysis() {
+      const token = ++skyToken;
+      skyAcc = { sums: new Float64Array(SKY_H * 3), cnt: new Float64Array(SKY_H), all: new Float64Array(SKY_H * 3), allN: new Float64Array(SKY_H), frames: 0 };
+      $('skyHint').textContent = 'Analizzo il cielo del video…';
+      let lastT = -1, tries = 0;
+      const step = () => {
+        if (token !== skyToken) return;
+        tries++;
+        if (!recording && video.readyState >= 2 && video.videoWidth && Math.abs(video.currentTime - lastT) >= 0.6 && video.currentTime <= SKY_SPAN) {
+          lastT = video.currentTime;
+          try { ingestSkyFrame(); computeSky(); } catch (_) {}
+        }
+        if (skyAcc.frames < 8 && tries < 80) setTimeout(step, 400);
+      };
+      step();
     }
 
     // ---------- Coordinate: lette dal video, modificabili ----------
