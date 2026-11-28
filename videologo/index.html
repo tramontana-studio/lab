@@ -109,7 +109,10 @@
     .progress span { display: block; height: 100%; width: 0; background: var(--rec); }
 
     .swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; border: 1px solid var(--line); }
-    .swatches span { height: 28px; display: block; }
+    .swatches input { width: 100%; height: 28px; display: block; border: 0; padding: 0; background: none; cursor: pointer; }
+    .swatches input::-webkit-color-swatch-wrapper { padding: 0; }
+    .swatches input::-webkit-color-swatch { border: 0; }
+    .swatches input::-moz-color-swatch { border: 0; }
     .swatch-codes { display: grid; grid-template-columns: repeat(4, 1fr); color: var(--muted); font-size: 10px; }
 
     .readout { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-variant-numeric: tabular-nums; }
@@ -167,7 +170,7 @@
         <button type="button" data-bg="video" aria-pressed="true">Video</button>
         <button type="button" data-bg="gradient" aria-pressed="false">Gradiente</button>
       </div>
-      <div class="swatches" id="swatches" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+      <div class="swatches" id="swatches"><input type="color" aria-label="Colore 1 (cima)"><input type="color" aria-label="Colore 2"><input type="color" aria-label="Colore 3"><input type="color" aria-label="Colore 4 (orizzonte)"></div>
       <div class="swatch-codes" id="swatchCodes" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
       <p class="hint" id="skyHint">Carica un video: il gradiente a 4 colori imita il suo cielo.</p>
     </div>
@@ -906,12 +909,17 @@
     const SKY_SPAN = 10; // come la parte di video che viene esportata
     const hex = (c) => '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
     function renderSkyUi() {
-      document.querySelectorAll('#swatches span').forEach((el, i) => { el.style.background = hex(sky.colors[i]); });
+      document.querySelectorAll('#swatches input').forEach((el, i) => { el.value = hex(sky.colors[i]); });
       document.querySelectorAll('#swatchCodes span').forEach((el, i) => { el.textContent = hex(sky.colors[i]).toUpperCase(); });
     }
     document.querySelectorAll('[data-bg]').forEach((btn) => btn.addEventListener('click', () => {
       bgMode = btn.dataset.bg;
       document.querySelectorAll('[data-bg]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+    }));
+    document.querySelectorAll('#swatches input').forEach((el, i) => el.addEventListener('input', () => {
+      const v = el.value;
+      sky.colors[i] = [1, 3, 5].map((k) => parseInt(v.slice(k, k + 2), 16));
+      renderSkyUi();
     }));
     renderSkyUi();
 
@@ -921,6 +929,31 @@
       v.addEventListener('seeked', done);
       v.currentTime = time;
     });
+
+    // Cielo = la zona liscia collegata al bordo superiore: si parte dall'alto e si scende finché il colore
+    // cambia piano; edifici, alberi e monti hanno bordi netti e restano fuori.
+    function skyMask(d, W_, H_) {
+      const T = 14, mask = new Uint8Array(W_ * H_), queue = new Int32Array(W_ * H_);
+      const dist = (i, j) => Math.hypot(d[i * 4] - d[j * 4], d[i * 4 + 1] - d[j * 4 + 1], d[i * 4 + 2] - d[j * 4 + 2]);
+      // colore tipico della cima, per scartare punti di partenza che non sono cielo (rami, tetti)
+      const med = [0, 1, 2].map((ch) => {
+        const v = []; for (let y = 0; y < 3; y++) for (let x = 0; x < W_; x++) v.push(d[(y * W_ + x) * 4 + ch]);
+        return v.sort((a, b) => a - b)[v.length >> 1];
+      });
+      let head = 0, tail = 0;
+      for (let x = 0; x < W_; x++) {
+        const i = x * 4;
+        if (Math.hypot(d[i] - med[0], d[i + 1] - med[1], d[i + 2] - med[2]) < 40) { mask[x] = 1; queue[tail++] = x; }
+      }
+      while (head < tail) {
+        const p = queue[head++], px = p % W_, py = (p / W_) | 0;
+        for (const q of [px > 0 ? p - 1 : -1, px < W_ - 1 ? p + 1 : -1, py > 0 ? p - W_ : -1, py < H_ - 1 ? p + W_ : -1]) {
+          if (q < 0 || mask[q] || dist(p, q) >= T) continue;
+          mask[q] = 1; queue[tail++] = q;
+        }
+      }
+      return mask;
+    }
 
     let skyToken = 0;
     async function analyseSky(url) {
@@ -934,11 +967,11 @@
           probe.addEventListener('error', rej, { once: true });
           setTimeout(rej, 8000);
         });
-        const SW = 54, SH = 96;
+        const SW = 108, SH = 192;
         const c = document.createElement('canvas'); c.width = SW; c.height = SH;
         const g = c.getContext('2d', { willReadFrequently: true });
         const span = Math.min(probe.duration || 1, SKY_SPAN);
-        const rows = Array.from({ length: SH }, () => [0, 0, 0]);
+        const sums = new Float64Array(SH * 3), cnt = new Float64Array(SH); // solo pixel di cielo, per riga
         let frames = 0;
         for (const f of [0.04, 0.2, 0.36, 0.52, 0.68, 0.84, 0.96]) {
           await seekTo(probe, f * span);
@@ -947,44 +980,56 @@
           const w = probe.videoWidth * sc, h = probe.videoHeight * sc;
           g.drawImage(probe, (SW - w) / 2, (SH - h) / 2, w, h);
           const d = g.getImageData(0, 0, SW, SH).data;
+          const mask = skyMask(d, SW, SH);
           for (let y = 0; y < SH; y++) {
             for (let x = 0; x < SW; x++) {
+              if (!mask[y * SW + x]) continue;
               const i = (y * SW + x) * 4;
-              rows[y][0] += d[i]; rows[y][1] += d[i + 1]; rows[y][2] += d[i + 2];
+              sums[y * 3] += d[i]; sums[y * 3 + 1] += d[i + 1]; sums[y * 3 + 2] += d[i + 2];
+              cnt[y]++;
             }
           }
           frames++;
         }
         if (!frames) throw new Error('nessun fotogramma');
-        const P = rows.map((r) => r.map((v) => v / (SW * frames)));
-        const avg = (a, b) => { // colore medio delle righe [a, b)
+        const cover = (y) => cnt[y] / (SW * frames);
+        // media dei soli pixel di cielo nelle righe [a, b)
+        const avg = (a0, b0) => {
           const s = [0, 0, 0]; let n = 0;
-          for (let y = Math.max(0, a); y < Math.min(SH, b); y++) { s[0] += P[y][0]; s[1] += P[y][1]; s[2] += P[y][2]; n++; }
-          return s.map((v) => v / Math.max(1, n));
+          for (let y = Math.max(0, a0); y < Math.min(SH, b0); y++) { s[0] += sums[y * 3]; s[1] += sums[y * 3 + 1]; s[2] += sums[y * 3 + 2]; n += cnt[y]; }
+          return n ? s.map((v) => v / n) : null;
         };
-        // Orizzonte: il salto di colore più netto tra il 25% e il 92% dell'altezza; senza salti netti tutto il fotogramma è cielo
-        let horizon = SH, best = 0;
-        for (let y = Math.round(SH * 0.25); y <= Math.round(SH * 0.92); y++) {
-          const a = avg(y - 3, y), b = avg(y, y + 3);
-          const dist = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-          if (dist > best) { best = dist; horizon = y; }
+        // Ultima riga di cielo: finché almeno il 30% della riga è cielo
+        let last = -1;
+        for (let y = 0; y < SH; y++) {
+          if (cover(y) >= 0.3) last = y; else if (y > last + 6) break;
         }
-        if (best < 24) horizon = SH;
-        const skyH = Math.max(8, horizon < SH ? horizon - 2 : SH);
-        const band = Math.max(1, Math.round(skyH * 0.06));
+        if (last < 7) throw new Error('nessun cielo');
+        // Se il cielo sfuma in qualcosa di molto diverso (mare, terra), taglia dove il colore salta
+        let cut = last + 1, best = 0;
+        for (let y = Math.round(last * 0.2) + 3; y <= last - 2; y++) {
+          const a1 = avg(y - 3, y), b1 = avg(y, y + 3);
+          if (!a1 || !b1) continue;
+          const dist = Math.hypot(a1[0] - b1[0], a1[1] - b1[1], a1[2] - b1[2]);
+          if (dist > best) { best = dist; cut = y; }
+        }
+        const skyH = best >= 24 ? Math.max(8, cut - 1) : last + 1;
+        const band = Math.max(1, Math.round(skyH * 0.05));
         const colors = [0, 1 / 3, 2 / 3, 1].map((f) => {
           const cy = Math.round(f * (skyH - 1));
-          return avg(cy - band, cy + band + 1);
+          for (let k = band; k < skyH; k += band) { // allarga la fascia se non ci sono pixel di cielo
+            const col = avg(cy - k, cy + k + 1);
+            if (col) return col;
+          }
+          return avg(0, SH) || [0, 0, 0];
         });
         if (token !== skyToken) return;
-        sky = { colors, horizon: horizon / SH, ready: true };
+        sky = { colors, horizon: skyH / SH, ready: true };
         renderSkyUi();
-        $('skyHint').textContent = horizon < SH
-          ? `Gradiente a 4 colori dal cielo: primi ${Math.round(horizon / SH * 100)}% del fotogramma, fino all'orizzonte.`
-          : 'Gradiente a 4 colori dal cielo: tutto il fotogramma.';
+        $('skyHint').textContent = `Gradiente a 4 colori dal solo cielo (primi ${Math.round(skyH / SH * 100)}% del fotogramma, senza edifici, alberi o mare). Tocca un colore per correggerlo.`;
       } catch (_) {
         if (token !== skyToken) return;
-        $('skyHint').textContent = 'Non riesco a leggere il cielo di questo video: il gradiente resta quello predefinito.';
+        $('skyHint').textContent = 'Non trovo il cielo in questo video: scegli tu i 4 colori toccando i quadrati.';
       } finally {
         probe.removeAttribute('src'); probe.load();
       }
