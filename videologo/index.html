@@ -94,6 +94,7 @@
       padding: 9px 10px; border-radius: 0;
       font-variant-numeric: tabular-nums;
     }
+    .field input[aria-invalid="true"] { border-color: var(--rec); }
     .field input:focus-visible, .field select:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
     .check { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
     .check input { accent-color: var(--fg); margin-top: 2px; }
@@ -157,6 +158,15 @@
     </div>
 
     <div class="group">
+      <span class="label">Coordinate</span>
+      <label class="field"><span>Latitudine, longitudine</span>
+        <input type="text" id="coordInput" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="38.0171, 12.5074">
+      </label>
+      <p class="hint" id="coordSource">Carica un video: le coordinate vengono lette dai suoi metadati.</p>
+      <button type="button" id="useVideoCoords" hidden>Usa di nuovo le coordinate del video</button>
+    </div>
+
+    <div class="group">
       <span class="label">Dati meteo</span>
       <div class="seg" role="group" aria-label="Fonte dei dati">
         <button type="button" data-mode="live" aria-pressed="true">Live</button>
@@ -181,7 +191,7 @@
         <p class="hint" id="dateSource">Carica un video: data e ora vengono lette dai suoi metadati.</p>
         <button type="button" id="useVideoDate" hidden>Usa di nuovo data e ora del video</button>
         <button type="button" id="fetchHistory">Recupera il vento di quel momento</button>
-        <p class="hint" id="historyStatus">Valori orari Open-Meteo per Trapani, all'ora più vicina. Poi puoi correggerli a mano.</p>
+        <p class="hint" id="historyStatus">Valori orari Open-Meteo per le coordinate indicate, all'ora più vicina. Poi puoi correggerli a mano.</p>
         <div class="row2">
           <label class="field"><span>Vento km/h</span><input type="number" id="mSpeed" min="0" max="250" step="1" inputmode="decimal"></label>
           <label class="field"><span>Raffiche km/h</span><input type="number" id="mGusts" min="0" max="250" step="1" inputmode="decimal"></label>
@@ -258,7 +268,7 @@
 
     // ---------- Dati meteo ----------
     const TZ = 'Europe/Rome';
-    const LOCATION = { lat: 38.0171, lon: 12.5074 };
+    const DEFAULT_LOC = { lat: 38.0171, lon: 12.5074 };
     const WIND_NAMES = ['Tramontana', 'Grecale', 'Levante', 'Scirocco', 'Ostro', 'Libeccio', 'Ponente', 'Maestrale'];
     const norm360 = (d) => ((d % 360) + 360) % 360;
     const windName = (deg) => WIND_NAMES[Math.round(norm360(deg) / 45) % 8];
@@ -269,9 +279,10 @@
     // Scelti a mano: velocità in km/h
     const DATA_KEY = 'tramontana-frame-data-v1';
     const data = (() => {
-      const base = { mode: 'live', date: '', time: '', speed: 20, gusts: 35, direction: 0, temperature: 15 };
+      const base = { mode: 'live', date: '', time: '', speed: 20, gusts: 35, direction: 0, temperature: 15, ...DEFAULT_LOC };
       try { return { ...base, ...JSON.parse(localStorage.getItem(DATA_KEY)) }; } catch (_) { return base; }
     })();
+    const LOCATION = { get lat() { return data.lat; }, get lon() { return data.lon; } };
     function saveData() {
       try { localStorage.setItem(DATA_KEY, JSON.stringify(data)); } catch (_) {}
     }
@@ -348,7 +359,7 @@
         $('rDir').textContent = Math.round(live.direction) + '° ' + windName(live.direction);
         $('rTemp').textContent = Math.round(live.temperature) + ' °C';
       }
-      $('rState').textContent = ok ? 'Trapani, ogni 5 min' : 'non arrivati, riprovo';
+      $('rState').textContent = ok ? 'ogni 5 min' : 'non arrivati, riprovo';
     }
 
     fetchLive();
@@ -590,7 +601,7 @@
     }
 
     // Coordinate in basso, a altezza e corpo fissi; in orizzontale alla posizione predefinita del blocco, indipendenti da esso.
-    const COORDS = '38.0171° N, 12.5074° E';
+    const fmtCoords = (lat, lon) => `${Math.abs(lat).toFixed(4)}° ${lat < 0 ? 'S' : 'N'}, ${Math.abs(lon).toFixed(4)}° ${lon < 0 ? 'W' : 'E'}`;
     const COORDS_BOTTOM = 164; // px dal bordo inferiore
     // Posizione fissa: bordo sinistro del blocco nella posizione predefinita (scala 180%, centrato)
     function defaultCoordsLeft(v) {
@@ -602,13 +613,14 @@
     }
     function drawCoords(fs, v) {
       const baseLeft = defaultCoordsLeft(v); // prima del carattere: logoMetrics cambia ctx.font
+      const coordsText = fmtCoords(data.lat, data.lon);
       setWeatherFont(fs); // stesso carattere, corpo e spaziatura dei dati meteo
-      const m = ctx.measureText(COORDS);
+      const m = ctx.measureText(coordsText);
       const w = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
       const h = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
       const top = H - COORDS_BOTTOM - h;
       const left = clamp(baseLeft, 0, W - w);
-      ctx.fillText(COORDS, left + m.actualBoundingBoxLeft, top + m.actualBoundingBoxAscent);
+      ctx.fillText(coordsText, left + m.actualBoundingBoxLeft, top + m.actualBoundingBoxAscent);
       bounds.coords = { x: left, y: top, w, h };
     }
 
@@ -697,6 +709,7 @@
       fileLabel.textContent = file.name;
       $('dropHint').hidden = true;
       readVideoDate(file).then(applyVideoDate).catch(() => applyVideoDate(null));
+      readVideoLocation(file).then(applyVideoCoords).catch(() => applyVideoCoords(null));
     }
 
     // ---------- Data e ora di registrazione dai metadati del video ----------
@@ -728,7 +741,7 @@
       return Number.isNaN(+when) ? null : romeParts(when);
     }
 
-    function readMeta(dv, meta) {
+    function readMeta(dv, meta, wanted = 'com.apple.quicktime.creationdate') {
       // meta di QuickTime (senza version/flags) oppure ISO (con 4 byte di version/flags)
       for (const skip of [0, 4]) {
         const box = { start: meta.start + skip, end: meta.end };
@@ -744,7 +757,7 @@
           p += size;
         }
         for (const item of boxes(dv, ilst.start, ilst.end)) {
-          if (names[item.raw - 1] !== 'com.apple.quicktime.creationdate') continue;
+          if (names[item.raw - 1] !== wanted) continue;
           const data = child(dv, item, 'data');
           if (data) return text(dv, data.start + 8, data.end);
         }
@@ -752,7 +765,7 @@
       return null;
     }
 
-    async function readVideoDate(file) {
+    async function loadMoov(file) {
       // Cerca il box moov tra quelli di primo livello (può stare all'inizio o alla fine del file)
       let pos = 0, moov = null;
       while (pos + 8 <= file.size) {
@@ -770,6 +783,11 @@
         }
         pos += size;
       }
+      return moov;
+    }
+
+    async function readVideoDate(file) {
+      const moov = await loadMoov(file);
       if (!moov) return null;
       const { dv, box } = moov;
 
@@ -801,6 +819,34 @@
       return null;
     }
 
+    // Posizione di ripresa: QuickTime/iPhone (location.ISO6709) o atomo ©xyz (Android, GoPro, DJI)
+    function parseISO6709(s) {
+      const m = /([+-]\d+(?:\.\d+)?)([+-]\d+(?:\.\d+)?)/.exec(s || '');
+      if (!m) return null;
+      const lat = parseFloat(m[1]), lon = parseFloat(m[2]);
+      if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180) || (lat === 0 && lon === 0)) return null;
+      return { lat, lon };
+    }
+    async function readVideoLocation(file) {
+      const moov = await loadMoov(file);
+      if (!moov) return null;
+      const { dv, box } = moov;
+      const udta = child(dv, box, 'udta');
+      const metas = [child(dv, box, 'meta'), udta && child(dv, udta, 'meta')].filter(Boolean);
+      for (const meta of metas) {
+        const r = parseISO6709(readMeta(dv, meta, 'com.apple.quicktime.location.ISO6709'));
+        if (r) return r;
+      }
+      if (udta) {
+        for (const b of boxes(dv, udta.start, udta.end)) {
+          if (b.raw !== 0xA978797A) continue; // ©xyz: 2 byte di lunghezza + 2 di lingua, poi il testo
+          const r = parseISO6709(text(dv, b.start + 4, b.end));
+          if (r) return r;
+        }
+      }
+      return null;
+    }
+
     let videoDate = null;
     const dateSource = $('dateSource');
     const useVideoDateBtn = $('useVideoDate');
@@ -823,6 +869,60 @@
     }
 
     useVideoDateBtn.addEventListener('click', () => applyVideoDate(videoDate));
+
+    // ---------- Coordinate: lette dal video, modificabili ----------
+    const coordInput = $('coordInput'), coordSource = $('coordSource'), useVideoCoordsBtn = $('useVideoCoords');
+    let videoCoords = null;
+    function parseCoordInput(s) {
+      const str = String(s);
+      const parts = (str.includes(';') ? str.split(';') : str.split(/,\s|,(?=\s*[+-]?\d+\.)|\s{2,}|(?<=[NSEWO])\s+(?=[\d+-])/i)).map((x) => x.trim()).filter(Boolean);
+      if (parts.length !== 2) return null;
+      const one = (p) => {
+        const m = /^([+-]?\d+(?:[.,]\d+)?)\s*°?\s*([NSEWO])?$/i.exec(p);
+        if (!m) return null;
+        let v = parseFloat(m[1].replace(',', '.'));
+        if (m[2] && /[SWO]/i.test(m[2])) v = -Math.abs(v);
+        return v;
+      };
+      const lat = one(parts[0]), lon = one(parts[1]);
+      if (lat === null || lon === null || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+      return { lat, lon };
+    }
+    function syncCoordInput() {
+      coordInput.value = `${data.lat.toFixed(4)}, ${data.lon.toFixed(4)}`;
+      coordInput.setAttribute('aria-invalid', 'false');
+    }
+    function setLocation(loc) {
+      data.lat = loc.lat; data.lon = loc.lon;
+      saveData();
+      syncCoordInput();
+      fetchLive();
+      if (data.mode === 'manual' && validDate(data.date)) fetchHistory();
+    }
+    function applyVideoCoords(r) {
+      videoCoords = r;
+      useVideoCoordsBtn.hidden = true;
+      if (!r) {
+        coordSource.textContent = 'Il video non contiene le coordinate: inseriscile tu.';
+        return;
+      }
+      setLocation(r);
+      coordSource.textContent = `Lette dal video: ${fmtCoords(r.lat, r.lon)}. Puoi modificarle.`;
+    }
+    coordInput.addEventListener('input', () => {
+      const r = parseCoordInput(coordInput.value);
+      coordInput.setAttribute('aria-invalid', String(!r));
+      if (!r) return;
+      data.lat = r.lat; data.lon = r.lon; saveData();
+      coordSource.textContent = 'Inserite a mano.';
+      useVideoCoordsBtn.hidden = !videoCoords || (videoCoords.lat === r.lat && videoCoords.lon === r.lon);
+    });
+    coordInput.addEventListener('change', () => {
+      const r = parseCoordInput(coordInput.value);
+      if (r) setLocation(r); else syncCoordInput();
+    });
+    useVideoCoordsBtn.addEventListener('click', () => applyVideoCoords(videoCoords));
+    syncCoordInput();
 
     video.addEventListener('loadedmetadata', () => {
       playPause.disabled = false;
