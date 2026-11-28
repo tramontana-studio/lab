@@ -143,7 +143,6 @@
         <label class="slider" for="contrast"><span>Contrasto</span><output id="contrastValue">100%</output></label>
         <input type="range" id="contrast" min="40" max="160" step="1" value="100">
       </div>
-      <p class="hint" id="filterHint" hidden>Questo browser non regola luminosità e contrasto. Usa Chrome.</p>
       <button type="button" id="resetVideo">Reimposta luminosità e contrasto</button>
     </div>
 
@@ -430,8 +429,22 @@
 
     // ---------- Disegno ----------
     const canvas = $('canvas');
-    const ctx = canvas.getContext('2d');
-    const supportsFilter = typeof ctx.filter === 'string';
+    // Safari non supporta ctx.filter: lì luminosità e contrasto si applicano ai pixel con una tabella
+    const supportsFilter = typeof document.createElement('canvas').getContext('2d').filter === 'string';
+    const ctx = canvas.getContext('2d', { willReadFrequently: !supportsFilter });
+    let lut = null, lutKey = '';
+    function adjustPixels() {
+      const key = adjust.brightness + '/' + adjust.contrast;
+      if (key !== lutKey) {
+        lutKey = key;
+        lut = new Uint8ClampedArray(256);
+        const b = adjust.brightness / 100, c = adjust.contrast / 100;
+        for (let i = 0; i < 256; i++) lut[i] = ((i * b) - 127.5) * c + 127.5; // stessa formula dei filtri CSS
+      }
+      const img = ctx.getImageData(0, 0, W, H), d = img.data;
+      for (let i = 0; i < d.length; i += 4) { d[i] = lut[d[i]]; d[i + 1] = lut[d[i + 1]]; d[i + 2] = lut[d[i + 2]]; }
+      ctx.putImageData(img, 0, 0);
+    }
     const video = document.createElement('video');
     video.muted = true;
     video.loop = true;
@@ -447,6 +460,7 @@
       if (supportsFilter) ctx.filter = `brightness(${adjust.brightness}%) contrast(${adjust.contrast}%)`;
       ctx.drawImage(video, (W - w) / 2, (H - h) / 2, w, h);
       if (supportsFilter) ctx.filter = 'none';
+      else if (adjust.brightness !== 100 || adjust.contrast !== 100) adjustPixels();
     }
 
     // Misure del logo (senza disegnarlo): larghezza del contenitore = lettere alla massima apertura
@@ -844,10 +858,6 @@
     brightnessInput.addEventListener('input', () => { adjust.brightness = +brightnessInput.value; syncAdjustUi(); });
     contrastInput.addEventListener('input', () => { adjust.contrast = +contrastInput.value; syncAdjustUi(); });
     resetVideoBtn.addEventListener('click', () => { adjust.brightness = 100; adjust.contrast = 100; syncAdjustUi(); });
-    if (!supportsFilter) {
-      brightnessInput.disabled = contrastInput.disabled = resetVideoBtn.disabled = true;
-      $('filterHint').hidden = false;
-    }
 
     // ---------- Spostare e ridimensionare il blocco logo + meteo ----------
     const logoSizeInput = $('logoSize'), logoSizeOut = $('logoSizeValue');
@@ -1040,7 +1050,7 @@
     // ---------- Registrazione ed export ----------
     let audioCtx = null, audioDest = null;
     const lockable = () => [fileInput, playPause, resetLayoutBtn, logoSizeInput,
-      ...(supportsFilter ? [brightnessInput, contrastInput, resetVideoBtn] : [])];
+      brightnessInput, contrastInput, resetVideoBtn];
 
     function pickMime() {
       const options = [
