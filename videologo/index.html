@@ -587,12 +587,13 @@
       return W / 2 - maxW / 2;
     }
     function drawCoords(fs) {
+      const baseLeft = defaultCoordsLeft(); // prima del carattere: logoMetrics cambia ctx.font
       setWeatherFont(fs); // stesso carattere, corpo e spaziatura dei dati meteo
       const m = ctx.measureText(COORDS);
       const w = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
       const h = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
       const top = H - COORDS_BOTTOM - h;
-      const left = clamp(defaultCoordsLeft(), 0, W - w);
+      const left = clamp(baseLeft, 0, W - w);
       ctx.fillText(COORDS, left + m.actualBoundingBoxLeft, top + m.actualBoundingBoxAscent);
       bounds.coords = { x: left, y: top, w, h };
     }
