@@ -23,6 +23,8 @@
       --fg: #f2f2f2;
       --muted: #8a8a8a;
       --rec: #ff4a3d;
+      --work: #ffcc00;
+      --done: #34c759;
       --sans: "Tramontana Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
       --mono: "Geist Mono", ui-monospace, Menlo, monospace;
       color-scheme: dark;
@@ -104,9 +106,11 @@
     input[type="range"]:disabled { opacity: .4; }
     .control { display: flex; flex-direction: column; gap: 4px; }
 
-    #record.recording { border-color: var(--rec); color: var(--rec); }
+    #record.recording { border-color: var(--work); color: var(--work); }
+    #record.done, #saveRoll { border-color: var(--done); color: var(--done); }
     .progress { height: 2px; background: var(--line); }
-    .progress span { display: block; height: 100%; width: 0; background: var(--rec); }
+    .progress span { display: block; height: 100%; width: 0; background: var(--work); }
+    .progress.done span { background: var(--done); }
 
     .swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
     /* Quadrato disegnato da noi: il selettore colore nativo di iOS è ovale, qui resta invisibile sopra */
@@ -236,9 +240,10 @@
 
     <div class="group">
       <span class="label">Export 1080 × 1920</span>
-      <button type="button" id="record" disabled>Registra e scarica 2 video</button>
-      <p class="hint">Escono sempre due file: il video (max 10 s) e il gradiente (5 s). L'animazione del logo nel secondo riparte da dove finisce il primo.</p>
-      <div class="progress" aria-hidden="true"><span id="progress"></span></div>
+      <button type="button" id="record" disabled>Registra e scarica</button>
+      <p class="hint">Esce un solo file, quello dello sfondo scelto: Video (max 10 s, con audio) oppure Gradiente (5 s). Il gradiente parte con il logo al punto in cui finirebbe il video.</p>
+      <div class="progress" id="progressBar" aria-hidden="true"><span id="progress"></span></div>
+      <button type="button" id="saveRoll" hidden>Salva nel rullino</button>
       <p class="status" id="status">Carica un video per registrare.</p>
     </div>
   </aside>
@@ -740,6 +745,7 @@
       video.src = currentUrl;
       video.play().catch(() => {});
       fileLabel.textContent = file.name;
+      recordBtn.classList.remove('done'); progressBar.classList.remove('done'); progressEl.style.width = '0'; saveRollBtn.hidden = true;
       $('dropHint').hidden = true;
       readVideoDate(file).then(applyVideoDate).catch(() => applyVideoDate(null));
       readVideoLocation(file).then(applyVideoCoords).catch(() => applyVideoCoords(null));
@@ -1357,10 +1363,9 @@
       bgForce = null;
       freezeT = false;
       recordBtn.classList.remove('recording');
-      recordBtn.textContent = 'Registra e scarica 2 video';
+      recordBtn.textContent = 'Registra e scarica';
       recordBtn.disabled = false;
       lockable().forEach((el) => { el.disabled = false; });
-      progressEl.style.width = '0';
       video.loop = true;
       video.play().catch(() => {});
     }
@@ -1368,6 +1373,7 @@
     recordBtn.addEventListener('click', () => {
       startRecording().catch((err) => {
         resetRecordUi();
+        progressEl.style.width = '0';
         setStatus('Registrazione non riuscita: ' + (err?.message || err), true);
       });
     });
@@ -1403,70 +1409,107 @@
     });
 
     const PRIMARY_MAX = 10, EXTRA_SECONDS = 5;
+    const saveRollBtn = $('saveRoll'), progressBar = $('progressBar');
+    let lastFile = null;
+
+    // Telefono/tablet: foglio di condivisione (da lì «Salva video» mette il file nel rullino). Altrove: download.
+    const isTouch = () => matchMedia('(pointer: coarse)').matches;
+    function shareable(blob, name) {
+      try {
+        const file = new File([blob], name, { type: blob.type });
+        return isTouch() && /^video\/mp4|^video\/quicktime/.test(blob.type) && navigator.canShare?.({ files: [file] }) ? file : null;
+      } catch (_) { return null; }
+    }
+    saveRollBtn.addEventListener('click', async () => {
+      if (!lastFile) return;
+      try {
+        await navigator.share({ files: [lastFile] });
+      } catch (err) {
+        if (err?.name !== 'AbortError') download(lastFile, lastFile.name);
+      }
+    });
 
     async function startRecording() {
       if (recording || !video.videoWidth) return;
       const mime = pickMime();
       if (!mime) { setStatus('Questo browser non sa registrare video. Usa Chrome.', true); return; }
 
-      ensureAudio();
-      // Attiva l'audio, ma senza bloccare la registrazione se il browser non lo concede
-      if (audioCtx) await Promise.race([audioCtx.resume(), new Promise((r) => setTimeout(r, 1000))]);
-
+      const which = bgMode; // si esporta solo lo sfondo scelto con l'interruttore
       const ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm';
-      const base = `${fileBase}-tramontana-${stamp()}`;
+      const name = `${fileBase}-tramontana-${stamp()}-${which === 'video' ? 'video' : 'gradiente'}.${ext}`;
       const primaryLen = Math.min(video.duration, PRIMARY_MAX);
-      const total = primaryLen + EXTRA_SECONDS;
+
+      if (which === 'video') {
+        ensureAudio();
+        // Attiva l'audio, ma senza bloccare la registrazione se il browser non lo concede
+        if (audioCtx) await Promise.race([audioCtx.resume(), new Promise((r) => setTimeout(r, 1000))]);
+      }
 
       recording = true;
       hovered = null;
       editing = null;
       canvas.classList.remove('can-move', 'can-resize');
+      recordBtn.classList.remove('done');
       recordBtn.classList.add('recording');
       recordBtn.textContent = 'Registrazione…';
       recordBtn.disabled = true;
+      saveRollBtn.hidden = true;
+      lastFile = null;
+      progressBar.classList.remove('done');
+      progressEl.style.width = '0';
       lockable().forEach((el) => { el.disabled = true; });
+      bgForce = which;
 
-      // 1/2 — video con il suo audio, al massimo 10 s
-      setStatus('1/2 Registro il video in tempo reale. Tieni questa scheda in primo piano fino alla fine.');
-      bgForce = 'video';
-      video.pause();
-      video.loop = false;
-      video.currentTime = 0;
-      await new Promise((r) => video.addEventListener('seeked', r, { once: true }));
+      let blob;
+      if (which === 'video') {
+        setStatus('Registro il video in tempo reale. Tieni questa scheda in primo piano fino alla fine.');
+        video.pause();
+        video.loop = false;
+        video.currentTime = 0;
+        await new Promise((r) => video.addEventListener('seeked', r, { once: true }));
+        const rec = makeRecorder(mime, true);
+        rec.recorder.start(1000);
+        await video.play();
+        await untilDone(
+          () => video.ended || video.currentTime >= primaryLen - 0.04,
+          () => { progressEl.style.width = Math.min(100, (video.currentTime / primaryLen) * 100) + '%'; },
+        );
+        video.pause();
+        rec.recorder.stop();
+        blob = await rec.finished;
+      } else {
+        setStatus('Registro il gradiente (5 s). Tieni questa scheda in primo piano fino alla fine.');
+        video.pause();
+        // il logo parte dal punto in cui sarebbe arrivato il video (secondi × velocità × 1,8 = ritmo dell'animazione)
+        const v = display();
+        t += map(v.speed, SETTINGS.speedMin, SETTINGS.speedMax) * 1.8 * primaryLen;
+        const rec = makeRecorder(mime, false);
+        rec.recorder.start(1000);
+        const startedAt = performance.now();
+        await untilDone(
+          () => performance.now() - startedAt >= EXTRA_SECONDS * 1000,
+          () => { progressEl.style.width = Math.min(100, ((performance.now() - startedAt) / (EXTRA_SECONDS * 1000)) * 100) + '%'; },
+        );
+        rec.recorder.stop();
+        blob = await rec.finished;
+      }
 
-      const first = makeRecorder(mime, true);
-      first.recorder.start(1000);
-      await video.play();
-      await untilDone(
-        () => video.ended || video.currentTime >= primaryLen - 0.04,
-        () => { progressEl.style.width = Math.min(100, (video.currentTime / total) * 100) + '%'; },
-      );
-      freezeT = true; // il logo si ferma e riparte da qui nel secondo file
-      video.pause();
-      first.recorder.stop();
-      const blob1 = await first.finished;
-      const name1 = `${base}-1-video.${ext}`;
-      download(blob1, name1);
-
-      // 2/2 — gradiente, sempre 5 s, animazione del logo in continuazione
-      setStatus('2/2 Registro il gradiente (5 s), con il logo che continua dall\'animazione del primo video.');
-      bgForce = 'gradient';
-      const second = makeRecorder(mime, false);
-      second.recorder.start(1000);
-      const startedAt = performance.now();
-      freezeT = false;
-      await untilDone(
-        () => performance.now() - startedAt >= EXTRA_SECONDS * 1000,
-        () => { progressEl.style.width = Math.min(100, ((primaryLen + (performance.now() - startedAt) / 1000) / total) * 100) + '%'; },
-      );
-      second.recorder.stop();
-      const blob2 = await second.finished;
-      const name2 = `${base}-2-gradiente.${ext}`;
-      download(blob2, name2);
+      const file = shareable(blob, name);
+      if (file) {
+        lastFile = file;
+        saveRollBtn.hidden = false;
+      } else {
+        download(blob, name);
+      }
 
       resetRecordUi();
-      setStatus(`Scaricati: ${name1} (${(blob1.size / 1e6).toFixed(1)} MB) e ${name2} (${(blob2.size / 1e6).toFixed(1)} MB).`);
+      recordBtn.classList.add('done');
+      recordBtn.textContent = 'Fatto · registra di nuovo';
+      progressEl.style.width = '100%';
+      progressBar.classList.add('done');
+      setStatus(file
+        ? `Pronto: ${name} (${(blob.size / 1e6).toFixed(1)} MB). Tocca «Salva nel rullino» e poi «Salva video».`
+        : `Scaricato: ${name} (${(blob.size / 1e6).toFixed(1)} MB).`);
     }
 
     // ---------- Avvio ----------
