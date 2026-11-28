@@ -566,28 +566,28 @@
         const baseline = top + L.ink;
         drawLogo(L, left, baseline);
         drawWeather(M, left, baseline + gap + M.h / 2, v.direction);
-        drawCoords();
+        drawCoords(left);
       } else {
         drawLogo(L, left, lo.cy + L.ink / 2);
         const M = weatherMetrics(v, null);
         drawWeather(M, we.cx - M.rowW / 2, we.cy, v.direction);
-        drawCoords();
+        drawCoords(left);
       }
     }
 
-    // Coordinate fisse in basso a sinistra: non seguono il blocco logo + meteo.
-    // Posizione e corpo sono quelli del layout predefinito (logo al 180%, raffiche medie).
+    // Coordinate in basso, a altezza e corpo fissi; in orizzontale allineate al bordo sinistro del blocco.
     const COORDS = '38.0171° N, 12.5074° E';
-    const COORDS_PAD = 164;  // px dal bordo sinistro e dal bordo inferiore
+    const COORDS_BOTTOM = 164; // px dal bordo inferiore
     const COORDS_SIZE = 28;  // corpo in px
-    function drawCoords() {
+    function drawCoords(blockLeft) {
       setWeatherFont(COORDS_SIZE);
       const m = ctx.measureText(COORDS);
       const w = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
       const h = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
-      const top = H - COORDS_PAD - h;
-      ctx.fillText(COORDS, COORDS_PAD + m.actualBoundingBoxLeft, top + m.actualBoundingBoxAscent);
-      bounds.coords = { x: COORDS_PAD, y: top, w, h };
+      const top = H - COORDS_BOTTOM - h;
+      const left = clamp(blockLeft, 0, W - w);
+      ctx.fillText(COORDS, left + m.actualBoundingBoxLeft, top + m.actualBoundingBoxAscent);
+      bounds.coords = { x: left, y: top, w, h };
     }
 
     // Cornice, maniglia e guide: solo in anteprima, mai durante la registrazione
@@ -874,11 +874,11 @@
     }
 
     // ---------- Guide intelligenti ----------
-    // Allineamento a centro e bordi del fotogramma e alle coordinate
+    // Allineamento a centro e bordi del fotogramma e all'altezza delle coordinate
     function snapTargets() {
       const xs = [0, W / 2, W], ys = [0, H / 2, H];
       const o = bounds.coords;
-      if (o) { xs.push(o.x, o.x + o.w / 2, o.x + o.w); ys.push(o.y, o.y + o.h / 2, o.y + o.h); }
+      if (o) ys.push(o.y, o.y + o.h / 2, o.y + o.h); // in orizzontale le coordinate seguono il blocco
       return { xs, ys };
     }
     function snapAxis(anchors, lines) {

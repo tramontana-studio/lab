@@ -9,8 +9,8 @@ Open `index.html` in Chrome. No build step, no install.
 - **Video**: load any video (drag and drop or button). It is cropped to 9:16 from the centre. Brightness and contrast can be adjusted.
 - **Logo**: the letters of "tramontana" spread and close with the wind, using the same logic as the wordmark on the website. Gusts set how far they open, wind speed sets how fast they move.
 - **Weather line**: date (dd.mm.yyyy), time (CET/CEST), temperature, a wind arrow and the wind speed. By default it is exactly as wide as the logo container and sits below it. Logo and weather line are centred as one block.
-- **Coordinates**: fixed at the bottom left (164 px from the left and bottom edges, 28 px type), matching the default logo position. They do not move with the logo block.
-- **Layout**: logo and weather line always move and resize together as one block. Drag it on the preview, resize it with the corner square or the slider. While dragging, 1 px dotted magenta smart guides appear and snap to the frame's centre and edges and to the coordinates.
+- **Coordinates**: at the bottom, 164 px from the bottom edge at a fixed 28 px size, left-aligned with the logo block (they follow it horizontally only).
+- **Layout**: logo and weather line always move and resize together as one block. Drag it on the preview, resize it with the corner square or the slider. While dragging, 1 px dotted magenta smart guides appear and snap to the frame's centre and edges and to the coordinates' height.
 - **Data**:
   - *Live*: current Trapani conditions from [Open-Meteo](https://open-meteo.com), refreshed every 5 minutes.
   - *From the video*: when you load a video, its recording date and time are read from the file's metadata (QuickTime/iPhone creation date with time zone, otherwise the MP4 creation time). The tool switches to *Data e ora*, fills them in and fetches the wind for that moment. Everything stays editable, and a button restores the video's date after you edit it.
