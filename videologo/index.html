@@ -108,6 +108,10 @@
     .progress { height: 2px; background: var(--line); }
     .progress span { display: block; height: 100%; width: 0; background: var(--rec); }
 
+    .swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; border: 1px solid var(--line); }
+    .swatches span { height: 28px; display: block; }
+    .swatch-codes { display: grid; grid-template-columns: repeat(4, 1fr); color: var(--muted); font-size: 10px; }
+
     .readout { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-variant-numeric: tabular-nums; }
     .readout dt { color: var(--muted); }
     .status { color: var(--muted); min-height: 3em; }
@@ -155,6 +159,17 @@
         <input type="range" id="logoSize" min="50" max="600" step="1" value="180">
       </div>
       <button type="button" id="resetLayout">Reimposta posizioni</button>
+    </div>
+
+    <div class="group">
+      <span class="label">Sfondo</span>
+      <div class="seg" role="group" aria-label="Sfondo dell'anteprima">
+        <button type="button" data-bg="video" aria-pressed="true">Video</button>
+        <button type="button" data-bg="gradient" aria-pressed="false">Gradiente</button>
+      </div>
+      <div class="swatches" id="swatches" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+      <div class="swatch-codes" id="swatchCodes" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+      <p class="hint" id="skyHint">Carica un video: il gradiente a 4 colori imita il suo cielo.</p>
     </div>
 
     <div class="group">
@@ -219,7 +234,8 @@
 
     <div class="group">
       <span class="label">Export 1080 × 1920</span>
-      <button type="button" id="record" disabled>Registra e scarica</button>
+      <button type="button" id="record" disabled>Registra e scarica 2 video</button>
+      <p class="hint">Escono sempre due file: il video (max 10 s) e il gradiente (5 s). L'animazione del logo nel secondo riparte da dove finisce il primo.</p>
       <div class="progress" aria-hidden="true"><span id="progress"></span></div>
       <p class="status" id="status">Carica un video per registrare.</p>
     </div>
@@ -436,7 +452,7 @@
     const SETTINGS = { speedMin: 0.5, speedMax: 3, ampMin: 5, ampMax: 30 };
     const SITE_FONT_SIZE = 37.5; // le ampiezze del sito sono in px a questo corpo
     const map = (v, min, max) => min + (Math.max(0, Math.min(WIND_MAX, v ?? 0)) / WIND_MAX) * (max - min);
-    let t = 0;
+    let t = 0, freezeT = false; // freezeT: ferma l'animazione del logo tra le due registrazioni
 
     // ---------- Disegno ----------
     const canvas = $('canvas');
@@ -461,7 +477,22 @@
     video.loop = true;
     video.playsInline = true;
 
+    // Sfondo: video oppure gradiente a 4 colori che imita il cielo del video
+    let bgMode = 'video', bgForce = null; // bgForce: durante l'export impone lo sfondo della registrazione in corso
+    let sky = { colors: [[24, 24, 28], [18, 18, 22], [10, 10, 12], [0, 0, 0]], horizon: 1, ready: false };
+    function drawGradient() {
+      const b = adjust.brightness / 100, c = adjust.contrast / 100;
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      sky.colors.forEach((col, i) => {
+        const [r, gg, bl] = col.map((v) => Math.max(0, Math.min(255, Math.round((v * b - 127.5) * c + 127.5)))); // come luminosità e contrasto del video
+        g.addColorStop(i / 3, `rgb(${r},${gg},${bl})`);
+      });
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+    }
+
     function drawVideo() {
+      if ((bgForce || bgMode) === 'gradient') { drawGradient(); return; }
       ctx.fillStyle = '#000';
       ctx.fillRect(0, 0, W, H);
       if (!video.videoWidth) return;
@@ -677,7 +708,7 @@
       drawOverlay(v);
       drawEditFrame();
       const speed = map(v.speed, SETTINGS.speedMin, SETTINGS.speedMax);
-      t += speed * 0.03 * (dt / (1000 / 60));
+      if (!freezeT) t += speed * 0.03 * (dt / (1000 / 60));
       requestAnimationFrame(frame);
     }
 
@@ -710,6 +741,7 @@
       $('dropHint').hidden = true;
       readVideoDate(file).then(applyVideoDate).catch(() => applyVideoDate(null));
       readVideoLocation(file).then(applyVideoCoords).catch(() => applyVideoCoords(null));
+      analyseSky(currentUrl);
     }
 
     // ---------- Data e ora di registrazione dai metadati del video ----------
@@ -869,6 +901,94 @@
     }
 
     useVideoDateBtn.addEventListener('click', () => applyVideoDate(videoDate));
+
+    // ---------- Gradiente dal cielo del video ----------
+    const SKY_SPAN = 10; // come la parte di video che viene esportata
+    const hex = (c) => '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+    function renderSkyUi() {
+      document.querySelectorAll('#swatches span').forEach((el, i) => { el.style.background = hex(sky.colors[i]); });
+      document.querySelectorAll('#swatchCodes span').forEach((el, i) => { el.textContent = hex(sky.colors[i]).toUpperCase(); });
+    }
+    document.querySelectorAll('[data-bg]').forEach((btn) => btn.addEventListener('click', () => {
+      bgMode = btn.dataset.bg;
+      document.querySelectorAll('[data-bg]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+    }));
+    renderSkyUi();
+
+    const seekTo = (v, time) => new Promise((resolve) => {
+      const done = () => { v.removeEventListener('seeked', done); clearTimeout(timer); resolve(); };
+      const timer = setTimeout(done, 2500);
+      v.addEventListener('seeked', done);
+      v.currentTime = time;
+    });
+
+    let skyToken = 0;
+    async function analyseSky(url) {
+      const token = ++skyToken;
+      $('skyHint').textContent = 'Analizzo il cielo del video…';
+      const probe = document.createElement('video');
+      probe.muted = true; probe.playsInline = true; probe.preload = 'auto'; probe.src = url;
+      try {
+        await new Promise((res, rej) => {
+          probe.addEventListener('loadeddata', res, { once: true });
+          probe.addEventListener('error', rej, { once: true });
+          setTimeout(rej, 8000);
+        });
+        const SW = 54, SH = 96;
+        const c = document.createElement('canvas'); c.width = SW; c.height = SH;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        const span = Math.min(probe.duration || 1, SKY_SPAN);
+        const rows = Array.from({ length: SH }, () => [0, 0, 0]);
+        let frames = 0;
+        for (const f of [0.04, 0.2, 0.36, 0.52, 0.68, 0.84, 0.96]) {
+          await seekTo(probe, f * span);
+          if (token !== skyToken) return;
+          const sc = Math.max(SW / probe.videoWidth, SH / probe.videoHeight); // stesso ritaglio 9:16 dell'anteprima
+          const w = probe.videoWidth * sc, h = probe.videoHeight * sc;
+          g.drawImage(probe, (SW - w) / 2, (SH - h) / 2, w, h);
+          const d = g.getImageData(0, 0, SW, SH).data;
+          for (let y = 0; y < SH; y++) {
+            for (let x = 0; x < SW; x++) {
+              const i = (y * SW + x) * 4;
+              rows[y][0] += d[i]; rows[y][1] += d[i + 1]; rows[y][2] += d[i + 2];
+            }
+          }
+          frames++;
+        }
+        if (!frames) throw new Error('nessun fotogramma');
+        const P = rows.map((r) => r.map((v) => v / (SW * frames)));
+        const avg = (a, b) => { // colore medio delle righe [a, b)
+          const s = [0, 0, 0]; let n = 0;
+          for (let y = Math.max(0, a); y < Math.min(SH, b); y++) { s[0] += P[y][0]; s[1] += P[y][1]; s[2] += P[y][2]; n++; }
+          return s.map((v) => v / Math.max(1, n));
+        };
+        // Orizzonte: il salto di colore più netto tra il 25% e il 92% dell'altezza; senza salti netti tutto il fotogramma è cielo
+        let horizon = SH, best = 0;
+        for (let y = Math.round(SH * 0.25); y <= Math.round(SH * 0.92); y++) {
+          const a = avg(y - 3, y), b = avg(y, y + 3);
+          const dist = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+          if (dist > best) { best = dist; horizon = y; }
+        }
+        if (best < 24) horizon = SH;
+        const skyH = Math.max(8, horizon < SH ? horizon - 2 : SH);
+        const band = Math.max(1, Math.round(skyH * 0.06));
+        const colors = [0, 1 / 3, 2 / 3, 1].map((f) => {
+          const cy = Math.round(f * (skyH - 1));
+          return avg(cy - band, cy + band + 1);
+        });
+        if (token !== skyToken) return;
+        sky = { colors, horizon: horizon / SH, ready: true };
+        renderSkyUi();
+        $('skyHint').textContent = horizon < SH
+          ? `Gradiente a 4 colori dal cielo: primi ${Math.round(horizon / SH * 100)}% del fotogramma, fino all'orizzonte.`
+          : 'Gradiente a 4 colori dal cielo: tutto il fotogramma.';
+      } catch (_) {
+        if (token !== skyToken) return;
+        $('skyHint').textContent = 'Non riesco a leggere il cielo di questo video: il gradiente resta quello predefinito.';
+      } finally {
+        probe.removeAttribute('src'); probe.load();
+      }
+    }
 
     // ---------- Coordinate: lette dal video, modificabili ----------
     const coordInput = $('coordInput'), coordSource = $('coordSource'), useVideoCoordsBtn = $('useVideoCoords');
@@ -1150,7 +1270,7 @@
     // ---------- Registrazione ed export ----------
     let audioCtx = null, audioDest = null;
     const lockable = () => [fileInput, playPause, resetLayoutBtn, logoSizeInput,
-      brightnessInput, contrastInput, resetVideoBtn];
+      brightnessInput, contrastInput, resetVideoBtn, ...document.querySelectorAll('[data-bg]')];
 
     function pickMime() {
       const options = [
@@ -1183,8 +1303,10 @@
 
     function resetRecordUi() {
       recording = false;
+      bgForce = null;
+      freezeT = false;
       recordBtn.classList.remove('recording');
-      recordBtn.textContent = 'Registra e scarica';
+      recordBtn.textContent = 'Registra e scarica 2 video';
       recordBtn.disabled = false;
       lockable().forEach((el) => { el.disabled = false; });
       progressEl.style.width = '0';
@@ -1199,6 +1321,38 @@
       });
     });
 
+    function download(blob, name) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60 * 1000);
+    }
+
+    // Un registratore sul canvas: finished si risolve con il file quando lo si ferma
+    function makeRecorder(mime, withAudio) {
+      const stream = canvas.captureStream(30);
+      if (withAudio) audioDest?.stream.getAudioTracks().forEach((track) => stream.addTrack(track));
+      const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 16_000_000 });
+      const chunks = [];
+      recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+      const finished = new Promise((resolve, reject) => {
+        recorder.onstop = () => resolve(new Blob(chunks, { type: mime.split(';')[0] }));
+        recorder.onerror = (e) => reject(e.error || new Error('errore del registratore'));
+      });
+      return { recorder, finished };
+    }
+
+    // Aspetta il prossimo fotogramma finché done() non diventa vero
+    const untilDone = (done, onTick) => new Promise((resolve) => {
+      const loop = () => { onTick?.(); if (done()) resolve(); else requestAnimationFrame(loop); };
+      loop();
+    });
+
+    const PRIMARY_MAX = 10, EXTRA_SECONDS = 5;
+
     async function startRecording() {
       if (recording || !video.videoWidth) return;
       const mime = pickMime();
@@ -1208,11 +1362,10 @@
       // Attiva l'audio, ma senza bloccare la registrazione se il browser non lo concede
       if (audioCtx) await Promise.race([audioCtx.resume(), new Promise((r) => setTimeout(r, 1000))]);
 
-      const stream = canvas.captureStream(30);
-      audioDest?.stream.getAudioTracks().forEach((track) => stream.addTrack(track));
-      const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 16_000_000 });
-      const chunks = [];
-      recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+      const ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm';
+      const base = `${fileBase}-tramontana-${stamp()}`;
+      const primaryLen = Math.min(video.duration, PRIMARY_MAX);
+      const total = primaryLen + EXTRA_SECONDS;
 
       recording = true;
       hovered = null;
@@ -1222,37 +1375,47 @@
       recordBtn.textContent = 'Registrazione…';
       recordBtn.disabled = true;
       lockable().forEach((el) => { el.disabled = true; });
-      setStatus('Registro in tempo reale. Tieni questa scheda in primo piano fino alla fine.');
 
+      // 1/2 — video con il suo audio, al massimo 10 s
+      setStatus('1/2 Registro il video in tempo reale. Tieni questa scheda in primo piano fino alla fine.');
+      bgForce = 'video';
       video.pause();
       video.loop = false;
       video.currentTime = 0;
       await new Promise((r) => video.addEventListener('seeked', r, { once: true }));
 
-      const tick = () => {
-        if (!recording) return;
-        progressEl.style.width = (video.currentTime / video.duration) * 100 + '%';
-        requestAnimationFrame(tick);
-      };
-
-      recorder.onstop = () => {
-        const ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm';
-        const blob = new Blob(chunks, { type: mime.split(';')[0] });
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = `${fileBase}-tramontana-${stamp()}.${ext}`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(a.href), 60 * 1000);
-        resetRecordUi();
-        setStatus(`Scaricato: ${a.download} (${(blob.size / 1e6).toFixed(1)} MB).`);
-      };
-
-      video.addEventListener('ended', () => recorder.stop(), { once: true });
-      recorder.start(1000);
+      const first = makeRecorder(mime, true);
+      first.recorder.start(1000);
       await video.play();
-      tick();
+      await untilDone(
+        () => video.ended || video.currentTime >= primaryLen - 0.04,
+        () => { progressEl.style.width = Math.min(100, (video.currentTime / total) * 100) + '%'; },
+      );
+      freezeT = true; // il logo si ferma e riparte da qui nel secondo file
+      video.pause();
+      first.recorder.stop();
+      const blob1 = await first.finished;
+      const name1 = `${base}-1-video.${ext}`;
+      download(blob1, name1);
+
+      // 2/2 — gradiente, sempre 5 s, animazione del logo in continuazione
+      setStatus('2/2 Registro il gradiente (5 s), con il logo che continua dall\'animazione del primo video.');
+      bgForce = 'gradient';
+      const second = makeRecorder(mime, false);
+      second.recorder.start(1000);
+      const startedAt = performance.now();
+      freezeT = false;
+      await untilDone(
+        () => performance.now() - startedAt >= EXTRA_SECONDS * 1000,
+        () => { progressEl.style.width = Math.min(100, ((primaryLen + (performance.now() - startedAt) / 1000) / total) * 100) + '%'; },
+      );
+      second.recorder.stop();
+      const blob2 = await second.finished;
+      const name2 = `${base}-2-gradiente.${ext}`;
+      download(blob2, name2);
+
+      resetRecordUi();
+      setStatus(`Scaricati: ${name1} (${(blob1.size / 1e6).toFixed(1)} MB) e ${name2} (${(blob2.size / 1e6).toFixed(1)} MB).`);
     }
 
     // ---------- Avvio ----------
