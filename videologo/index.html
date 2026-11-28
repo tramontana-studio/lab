@@ -566,26 +566,28 @@
         const baseline = top + L.ink;
         drawLogo(L, left, baseline);
         drawWeather(M, left, baseline + gap + M.h / 2, v.direction);
-        drawCoords(M.fs, left);
+        drawCoords();
       } else {
         drawLogo(L, left, lo.cy + L.ink / 2);
         const M = weatherMetrics(v, null);
         drawWeather(M, we.cx - M.rowW / 2, we.cy, v.direction);
-        drawCoords(M.fs, left);
+        drawCoords();
       }
     }
 
-    // Coordinate in basso, allineate a sinistra col logo: distanza dal bordo inferiore = distanza del logo dal bordo sinistro
+    // Coordinate fisse in basso a sinistra: non seguono il blocco logo + meteo.
+    // Posizione e corpo sono quelli del layout predefinito (logo al 180%, raffiche medie).
     const COORDS = '38.0171° N, 12.5074° E';
-    function drawCoords(fs, logoLeft) {
-      setWeatherFont(fs);
+    const COORDS_PAD = 164;  // px dal bordo sinistro e dal bordo inferiore
+    const COORDS_SIZE = 28;  // corpo in px
+    function drawCoords() {
+      setWeatherFont(COORDS_SIZE);
       const m = ctx.measureText(COORDS);
       const w = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
       const h = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
-      const pad = Math.max(0, logoLeft);
-      const top = H - pad - h;
-      ctx.fillText(COORDS, pad + m.actualBoundingBoxLeft, top + m.actualBoundingBoxAscent);
-      bounds.coords = { x: pad, y: top, w, h };
+      const top = H - COORDS_PAD - h;
+      ctx.fillText(COORDS, COORDS_PAD + m.actualBoundingBoxLeft, top + m.actualBoundingBoxAscent);
+      bounds.coords = { x: COORDS_PAD, y: top, w, h };
     }
 
     // Cornice, maniglia e guide: solo in anteprima, mai durante la registrazione
