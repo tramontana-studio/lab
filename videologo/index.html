@@ -109,6 +109,7 @@
     .progress span { display: block; height: 100%; width: 0; background: var(--rec); }
 
     .swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; border: 1px solid var(--line); }
+    .sky-thumb { width: 100%; aspect-ratio: 2 / 1; border: 1px solid var(--line); }
     .swatches input { width: 100%; height: 28px; display: block; border: 0; padding: 0; background: none; cursor: pointer; }
     .swatches input::-webkit-color-swatch-wrapper { padding: 0; }
     .swatches input::-webkit-color-swatch { border: 0; }
@@ -170,6 +171,7 @@
         <button type="button" data-bg="video" aria-pressed="true">Video</button>
         <button type="button" data-bg="gradient" aria-pressed="false">Gradiente</button>
       </div>
+      <div class="sky-thumb" id="skyThumb" aria-label="Anteprima del gradiente"></div>
       <div class="swatches" id="swatches"><input type="color" aria-label="Colore 1 (cima)"><input type="color" aria-label="Colore 2"><input type="color" aria-label="Colore 3"><input type="color" aria-label="Colore 4 (orizzonte)"></div>
       <div class="swatch-codes" id="swatchCodes" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
       <p class="hint" id="skyHint">Carica un video: il gradiente a 4 colori imita il suo cielo.</p>
@@ -910,6 +912,7 @@
     const hex = (c) => '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
     function renderSkyUi() {
       document.querySelectorAll('#swatches input').forEach((el, i) => { el.value = hex(sky.colors[i]); });
+      $('skyThumb').style.background = `linear-gradient(to bottom, ${sky.colors.map(hex).join(', ')})`;
       document.querySelectorAll('#swatchCodes span').forEach((el, i) => { el.textContent = hex(sky.colors[i]).toUpperCase(); });
     }
     document.querySelectorAll('[data-bg]').forEach((btn) => btn.addEventListener('click', () => {
