@@ -109,10 +109,9 @@
     .progress span { display: block; height: 100%; width: 0; background: var(--rec); }
 
     .swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-    .swatches input { -webkit-appearance: none; appearance: none; width: 100%; height: 56px; display: block; border: 1px solid var(--line); border-radius: 0; padding: 0; background: none; cursor: pointer; }
-    .swatches input::-webkit-color-swatch-wrapper { padding: 0; }
-    .swatches input::-webkit-color-swatch { border: 0; border-radius: 0; }
-    .swatches input::-moz-color-swatch { border: 0; }
+    /* Quadrato disegnato da noi: il selettore colore nativo di iOS è ovale, qui resta invisibile sopra */
+    .swatches label { position: relative; display: block; height: 56px; border: 1px solid var(--line); border-radius: 0; cursor: pointer; overflow: hidden; }
+    .swatches input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
     .swatch-codes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; color: var(--muted); font-size: 10px; }
 
     .readout { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-variant-numeric: tabular-nums; }
@@ -170,7 +169,7 @@
         <button type="button" data-bg="video" aria-pressed="true">Video</button>
         <button type="button" data-bg="gradient" aria-pressed="false">Gradiente</button>
       </div>
-      <div class="swatches" id="swatches"><input type="color" aria-label="Colore 1 (cima)"><input type="color" aria-label="Colore 2"><input type="color" aria-label="Colore 3"><input type="color" aria-label="Colore 4 (orizzonte)"></div>
+      <div class="swatches" id="swatches"><label><input type="color" aria-label="Colore 1 (cima)"></label><label><input type="color" aria-label="Colore 2"></label><label><input type="color" aria-label="Colore 3"></label><label><input type="color" aria-label="Colore 4 (orizzonte)"></label></div>
       <div class="swatch-codes" id="swatchCodes" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
       <p class="hint" id="skyHint">Carica un video: il gradiente a 4 colori imita il suo cielo.</p>
     </div>
@@ -909,7 +908,7 @@
     const SKY_SPAN = 10; // come la parte di video che viene esportata
     const hex = (c) => '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
     function renderSkyUi() {
-      document.querySelectorAll('#swatches input').forEach((el, i) => { el.value = hex(sky.colors[i]); });
+      document.querySelectorAll('#swatches input').forEach((el, i) => { el.value = hex(sky.colors[i]); el.parentElement.style.background = hex(sky.colors[i]); });
       document.querySelectorAll('#swatchCodes span').forEach((el, i) => { el.textContent = hex(sky.colors[i]).toUpperCase(); });
     }
     document.querySelectorAll('[data-bg]').forEach((btn) => btn.addEventListener('click', () => {
