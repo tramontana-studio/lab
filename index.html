@@ -62,8 +62,9 @@ h1 { width: calc(var(--tw) * var(--sp) - 2 * var(--in)); height: calc(2 * var(--
   display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 1em;
   font: 400 var(--wfs, 13px)/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #fff; font-variant-numeric: tabular-nums;
 }
-.wx.flow { display: grid; grid-template-columns: 1fr auto; align-content: center; row-gap: .7em; position: relative; top: auto; left: auto; width: calc(var(--tw) * var(--sp) - 2 * var(--in)); margin: var(--in) var(--in) calc(var(--sp) + var(--in)); }
-.wx.flow span:nth-child(even) { justify-self: start; }
+.wx.flow { flex-wrap: wrap; justify-content: flex-start; align-content: center; gap: .55em 1.8em; position: relative; top: auto; left: auto; width: calc(var(--tw) * var(--sp) - 2 * var(--in)); margin: var(--in) var(--in) calc(var(--sp) + var(--in)); }
+.wxbr { display: none; }
+.wx.flow .wxbr { display: block; flex-basis: 100%; height: 0; margin: -.275em 0; }   /* narrow screens: line break after the time, so temperature and wind share row two */
 .wx span { white-space: nowrap; display: inline-flex; align-items: center; gap: .5em; }
 .wx svg { width: 1.1em; height: 1.1em; transition: transform 1.2s cubic-bezier(.3,.7,.2,1); }
 
@@ -77,6 +78,7 @@ h1, .grid { position: relative; z-index: 1; }
 <div class="wx flow" id="wx" aria-label="Meteo a Trapani">
   <span id="wxCoord">38.0171° N, 12.5074° E</span>
   <span id="wxTime">--:-- CET</span>
+  <i class="wxbr"></i>
   <span id="wxTemp">--°C</span>
   <span><svg id="wxArrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"><path d="M8 14V2M8 2L4 6M8 2L12 6"/></svg><b id="wxWind" style="font-weight:400">--KM/H</b></span>
 </div>
