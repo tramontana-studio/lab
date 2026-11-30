@@ -104,8 +104,10 @@ window.WIND = { kmh: null, gust: null, dir: null };
 (function(){
   // quick random-letter reveal, left to right with a little jitter per character
   var calm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches, CH='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-  function scramble(el,text,ms){
-    if(calm){ el.textContent=text; return; }
+  function put(el,s){ if(s.indexOf('\n')<0) el.textContent=s; else el.innerHTML=s.replace(/\n/g,'<br>'); }   // '\n' = line break (tile labels)
+  function scramble(el,text,ms,lc){
+    if(calm){ put(el,text); return; }
+    var CS=lc?CH.slice(0,26).toLowerCase()+'0123456789':CH;
     var n=text.length, th=[], t0=performance.now(), i;
     for(i=0;i<n;i++) th.push(i/n*.65+Math.random()*.35);
     var last=-1;
@@ -114,14 +116,15 @@ window.WIND = { kmh: null, gust: null, dir: null };
       if(k===last && now-t0<ms){ requestAnimationFrame(step); return; }
       last=k;
       var p=Math.min(1,(now-t0)/ms), s='';
-      for(i=0;i<n;i++) s+=(p>=th[i]||text.charAt(i)===' ')?text.charAt(i):CH.charAt(Math.floor(Math.random()*CH.length));
-      el.textContent=s;
-      if(p<1) requestAnimationFrame(step); else el.textContent=text;
+      for(i=0;i<n;i++) s+=(p>=th[i]||text.charAt(i)===' '||text.charAt(i)==='\n'||text.charAt(i)==='/')?text.charAt(i):CS.charAt(Math.floor(Math.random()*CS.length));
+      put(el,s);
+      if(p<1) requestAnimationFrame(step); else put(el,text);
     })(t0);
-    setTimeout(function(){ el.textContent=text; }, ms+120);   // safety net (e.g. frames paused in a background tab)
+    setTimeout(function(){ put(el,text); }, ms+120);   // safety net (e.g. frames paused in a background tab)
   }
   var h1=document.querySelector('h1'); scramble(h1,h1.textContent,1100);
   var wc=document.getElementById('wxCoord'); scramble(wc,wc.textContent,1100);
+  Array.prototype.forEach.call(document.querySelectorAll('.tile span'),function(s){ scramble(s,s.innerHTML.replace(/<br\s*\/?>/g,'\n'),1100,true); });
   var LAT=38.0171, LON=12.5074, TZ='Europe/Rome';
   var fmtT=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   var fmtZ=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,timeZoneName:'short'});
