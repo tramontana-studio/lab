@@ -95,7 +95,7 @@ h1, .grid { position: relative; z-index: 1; }
     if(!seen){ if(mx>-9e3){ seen=true; sx=mx; sy=my; gx=mx; gy=my; } else { gx=W/2; gy=H/2; } }
     else { var kp=1-Math.exp(-dt*7); sx+=(mx-sx)*kp; sy+=(my-sy)*kp; var kg=1-Math.exp(-dt*4); gx+=(sx-gx)*kg; gy+=(sy-gy)*kg; }
     inf+=(infT-inf)*(1-Math.exp(-dt*3.2));
-    var R=Math.max(220,Math.min(380,Math.min(W,H)*.42)), kA=primed?1-Math.exp(-dt*5.5):1, kL=primed?1-Math.exp(-dt*6.5):1;
+    var R=Math.max(340,Math.min(680,Math.min(W,H)*.75)), kA=primed?1-Math.exp(-dt*5.5):1, kL=primed?1-Math.exp(-dt*6.5):1;
     var GR=Math.max(W,H)*.5;                 // radial gradient reaches the last colour at this distance
     ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H);
     ctx.lineWidth=1.2; ctx.lineCap='round'; ctx.globalAlpha=.85;
@@ -110,10 +110,10 @@ h1, .grid { position: relative; z-index: 1; }
         var vx=Math.cos(a0)*.55, vy=Math.sin(a0)*.55, m=.62+.18*Math.sin(x*.007+y*.004-t*1.2);
         // cursor: spiral flow; lines get shorter the closer they are, down to a dot at the pointer
         var dx=sx-x, dy=sy-y, d=Math.sqrt(dx*dx+dy*dy)+1e-3;
-        if(inf>.002 && d<R*1.7){
-          var f=Math.exp(-(d*d)/(R*R*.8))*inf, ux=dx/d, uy=dy/d;
+        if(inf>.002 && d<R*2.2){
+          var f=Math.exp(-(d*d)/(R*R*1.1))*inf, ux=dx/d, uy=dy/d;
           var cx=ux*Math.cos(rot)-uy*Math.sin(rot), cy=ux*Math.sin(rot)+uy*Math.cos(rot);
-          vx=vx*(1-f)+cx*f*2.2; vy=vy*(1-f)+cy*f*2.2;
+          vx=vx*(1-f)+cx*f*3; vy=vy*(1-f)+cy*f*3;
           var q=Math.min(1,d/(R*.55)); q=q*q*(3-2*q);           // 0 at the cursor, 1 from R*.55 outwards
           m*=1-inf*(1-q)*.97;
         }
