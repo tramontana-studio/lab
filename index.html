@@ -212,7 +212,7 @@ window.WIND = { kmh: null, gust: null, dir: null };
         // cursor: the closer a dot is to the pointer, the smaller it gets, down to 30% of its size, never invisible
         var s=0; if(inf>.002){ var dx=x-sx, dy=y-sy, q=Math.sqrt(dx*dx+dy*dy)/CR; if(q<1){ q=q*q*(3-2*q); s=inf*(1-q); } }
         // each dot remembers how shrunk it was and recovers slowly, so the pointer leaves a fading track
-        var k=j*cols+i; imp[k]=Math.max(imp[k]*dec,s); r*=1-imp[k]*.7;
+        var k=j*cols+i; imp[k]=Math.max(imp[k]*dec,s); r=Math.max(Math.min(r,.85),r*(1-imp[k]*.8));   // shrinks toward a pixel but never below ~.85px, so it never vanishes
         // radial gradient centred on the (eased) cursor: first colour at the pointer
         var gd=Math.sqrt((x-gx)*(x-gx)+(y-gy)*(y-gy))/GR, bi=Math.min(NB-1,Math.round((1-Math.min(1,gd))*(NB-1)));
         var p=paths[bi]||(paths[bi]=new Path2D()); p.moveTo(x+r,y); p.arc(x,y,r,0,6.2832);
