@@ -53,6 +53,19 @@ h1 { width: calc(var(--tw) * var(--sp) - 2 * var(--in)); height: calc(3 * var(--
   color: transparent; -webkit-text-fill-color: transparent;
 }
 
+/* live weather module (top right on wide screens, under the title on narrow ones) */
+.wx {
+  position: absolute; z-index: 1; background: #000;
+  top: calc(var(--sp) + var(--oy, 0px) + var(--in)); left: calc(var(--wl, 0) * var(--sp) + var(--in));
+  width: calc(var(--ww, 18) * var(--sp) - 2 * var(--in)); height: calc(3 * var(--sp) - 2 * var(--in));
+  padding: calc(.51 * var(--sp)) calc(var(--tw) * var(--sp) * .0625) 0;
+  display: flex; flex-wrap: wrap; align-content: flex-start; gap: .35em 1.8em;
+  font: 400 13px/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #fff; font-variant-numeric: tabular-nums;
+}
+.wx.flow { position: relative; top: auto; left: auto; width: calc(var(--tw) * var(--sp) - 2 * var(--in)); margin: var(--in) var(--in) calc(var(--sp) + var(--in)); }
+.wx span { white-space: nowrap; display: inline-flex; align-items: center; gap: .5em; }
+.wx svg { width: 1.1em; height: 1.1em; transition: transform 1.2s cubic-bezier(.3,.7,.2,1); }
+
 #field { position: fixed; top: 0; left: 0; width: 100%; height: 100%; display: block; pointer-events: none; z-index: 0; }
 h1, .grid { position: relative; z-index: 1; }
 </style>
@@ -60,11 +73,41 @@ h1, .grid { position: relative; z-index: 1; }
 <body>
 <canvas id="field" aria-hidden="true"></canvas>
 <h1>tramontana lab</h1>
+<div class="wx flow" id="wx" aria-label="Meteo a Trapani">
+  <span id="wxCoord">38.0171° N, 12.5074° E</span>
+  <span id="wxTime">--:-- CET</span>
+  <span id="wxTemp">--°C</span>
+  <span><svg id="wxArrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"><path d="M8 14V2M8 2L4 6M8 2L12 6"/></svg><b id="wxWind" style="font-weight:400">--KM/H</b></span>
+</div>
 <main class="grid">
   <!-- one <a class="tile"> per project: folder link + title split over two lines -->
   <a class="tile" href="videologo/"><span>video<br>generator</span></a>
   <a class="tile" href="text-wrap/"><span>text<br>warp/wrap</span></a>
 </main>
+<script>
+/* live weather for Trapani (same source as the video generator: Open-Meteo); it also drives the background */
+window.WIND = { kmh: null, gust: null, dir: null };
+(function(){
+  var LAT=38.0171, LON=12.5074, TZ='Europe/Rome';
+  var fmtT=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  var fmtZ=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,timeZoneName:'short'});
+  function zone(d){ var z=(fmtZ.formatToParts(d).find(function(x){return x.type==='timeZoneName';})||{}).value||'CET'; return z==='GMT+2'?'CEST':z==='GMT+1'?'CET':z; }
+  function clock(){ var d=new Date(); document.getElementById('wxTime').textContent=fmtT.format(d)+' '+zone(d); }
+  clock(); setInterval(clock,15000);
+  function load(){
+    var url='https://api.open-meteo.com/v1/forecast?latitude='+LAT+'&longitude='+LON+'&current=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kmh&timezone='+encodeURIComponent(TZ);
+    fetch(url).then(function(r){return r.json();}).then(function(j){
+      var c=j.current; if(!c) throw 0;
+      WIND.kmh=c.wind_speed_10m; WIND.gust=c.wind_gusts_10m; WIND.dir=c.wind_direction_10m;
+      document.getElementById('wxTemp').textContent=Math.round(c.temperature_2m)+'°C';
+      document.getElementById('wxWind').textContent=Math.round(c.wind_speed_10m)+'KM/H';
+      // arrow points where the wind blows to (direction + 180)
+      document.getElementById('wxArrow').style.transform='rotate('+(c.wind_direction_10m+180)+'deg)';
+    }).catch(function(){ setTimeout(load,15000); });
+  }
+  load(); setInterval(load,5*60*1000);
+})();
+</script>
 <script>
 /* dotted-grid background: dots sit on the page's cell grid, pulse with a travelling flow and take the lab gradient radiating from the cursor */
 (function(){
@@ -91,6 +134,9 @@ h1, .grid { position: relative; z-index: 1; }
     H=mobile?Math.max(innerHeight,de.scrollHeight):innerHeight;
     cv.style.height=H+'px'; cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
     OY=mobile?0:H%SP; de.style.setProperty('--oy',OY+'px'); cols=Math.ceil(W/SP)+1; rows=Math.ceil(H/SP)+2;
+    // weather module: 18 cells wide, right margin of one cell, level with the title; on narrow screens it sits under the title
+    var Nc=Math.floor(W/SP), ww=18, fits=!mobile&&Nc-1-ww>=tw+1;
+    document.getElementById('wx').classList.toggle('flow',!fits); de.style.setProperty('--ww',ww); de.style.setProperty('--wl',Nc-1-ww);
   }
   addEventListener('resize',resize); addEventListener('load',resize); resize();
   var lastMove=0;
@@ -99,10 +145,17 @@ h1, .grid { position: relative; z-index: 1; }
   addEventListener('pointerdown',move,{passive:true});
   document.addEventListener('pointerleave',function(){infT=0;});
   addEventListener('blur',function(){infT=0;});
+  var ws=10, wg=16, wux=.94, wuy=-.34, T=0;   // eased wind: speed, gusts, unit vector the air moves along
   var NB=40, last=performance.now(), t0=last, gx=0, gy=0, seen=false;
   var bucketColor=[]; for(var b=0;b<NB;b++) bucketColor[b]=colorAt(b/(NB-1));
   function frame(now){
-    var dt=Math.min(.05,(now-last)/1000); last=now; var t=reduce?0:(now-t0)/1000;
+    var dt=Math.min(.05,(now-last)/1000); last=now;
+    // the wind sets the flow: speed = how fast the waves travel, direction = where they go, gusts = how much the dots swell
+    var WD=window.WIND, tk=WD.kmh==null?10:WD.kmh, tg=WD.gust==null?tk*1.6:WD.gust, td=WD.dir==null?250:WD.dir, kw=1-Math.exp(-dt*.8), ta=(td+180)*Math.PI/180;
+    ws+=(tk-ws)*kw; wg+=(tg-wg)*kw; wux+=(Math.sin(ta)-wux)*kw; wuy+=(-Math.cos(ta)-wuy)*kw;
+    var wm=Math.sqrt(wux*wux+wuy*wuy)||1, ux=wux/wm, uy=wuy/wm;
+    if(!reduce) T+=dt*Math.max(.25,Math.min(3.5,.25+ws/16));
+    var gf=Math.max(.5,Math.min(1.6,wg/30));
     // smooth the pointer and its influence (exponential easing)
     if(!seen){ if(mx>-9e3){ seen=true; sx=mx; sy=my; gx=mx; gy=my; } else { gx=W/2; gy=H/2; } }
     else { var kp=1-Math.exp(-dt*28); sx+=(mx-sx)*kp; sy+=(my-sy)*kp; var kg=1-Math.exp(-dt*14); gx+=(sx-gx)*kg; gy+=(sy-gy)*kg; }
@@ -118,8 +171,9 @@ h1, .grid { position: relative; z-index: 1; }
       for(var i=0;i<cols;i++){
         var x=i*SP;
         // flow: two waves travelling across the grid make the dots swell and shrink
-        var w=.5+.25*Math.sin(x*.0075+y*.0035-t*1.3)+.25*Math.cos(y*.0068-x*.0021+t*.9);
-        var r=.9+1.1*w;
+        var ph=x*ux+y*uy, pp=-x*uy+y*ux;   // along / across the wind
+        var w=.5+.28*Math.sin(ph*.0085-T*1.3+.9*Math.sin(pp*.007+T*.4))+.22*Math.cos(pp*.0065-T*.6+ph*.002);
+        var r=.9+1.1*gf*w;
         // cursor: the closer a dot is to the pointer, the smaller it gets, down to 30% of its size, never invisible
         var s=0; if(inf>.002){ var dx=x-sx, dy=y-sy, q=Math.sqrt(dx*dx+dy*dy)/CR; if(q<1){ q=q*q*(3-2*q); s=inf*(1-q); } }
         // each dot remembers how shrunk it was and recovers slowly, so the pointer leaves a fading track
