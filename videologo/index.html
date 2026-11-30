@@ -243,7 +243,7 @@
     // ---------- Posizione e dimensione del blocco logo + meteo: fisse ----------
     // Centrato nel fotogramma; larghezza = 120% del blocco precedente (scala 1,8 × 1,2)
     const items = {
-      logo: { cx: W / 2, cy: H / 2, scale: 1.5552 },
+      logo: { cx: W / 2, cy: H / 2, scale: 1.63296 },
       weather: { cx: W / 2, cy: H / 2 + 90, scale: 1, linked: true },
     };
     const bounds = { logo: null, weather: null, coords: null }; // ingombri dell'ultimo fotogramma
@@ -979,31 +979,18 @@
     syncModeUi();
 
     // ---------- Registrazione ed export ----------
-    let audioCtx = null, audioDest = null;
     const lockable = () => [fileInput, playPause,
       brightnessInput, contrastInput, resetVideoBtn];
 
     function pickMime() {
       const options = [
-        'video/mp4;codecs=avc1.640028,mp4a.40.2',
-        'video/mp4;codecs=avc1,mp4a.40.2',
+        'video/mp4;codecs=avc1.640028',
+        'video/mp4;codecs=avc1',
         'video/mp4',
-        'video/webm;codecs=vp9,opus',
+        'video/webm;codecs=vp9',
         'video/webm',
       ];
       return options.find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
-    }
-
-    function ensureAudio() {
-      if (audioCtx) return;
-      try {
-        audioCtx = new AudioContext();
-        audioDest = audioCtx.createMediaStreamDestination();
-        audioCtx.createMediaElementSource(video).connect(audioDest); // l'audio va solo nel file, non nelle casse
-        video.muted = false;
-      } catch (_) {
-        audioCtx = null; audioDest = null;
-      }
     }
 
     function stamp() {
@@ -1042,9 +1029,8 @@
     }
 
     // Un registratore sul canvas: finished si risolve con il file quando lo si ferma
-    function makeRecorder(mime, withAudio) {
+    function makeRecorder(mime) {
       const stream = canvas.captureStream(30);
-      if (withAudio) audioDest?.stream.getAudioTracks().forEach((track) => stream.addTrack(track));
       const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 16_000_000 });
       const chunks = [];
       recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
@@ -1091,10 +1077,6 @@
       const name = `${fileBase}-tramontana-${stamp()}-video.${ext}`;
       const primaryLen = Math.min(video.duration, PRIMARY_MAX);
 
-      ensureAudio();
-      // Attiva l'audio, ma senza bloccare la registrazione se il browser non lo concede
-      if (audioCtx) await Promise.race([audioCtx.resume(), new Promise((r) => setTimeout(r, 1000))]);
-
       recording = true;
       recordBtn.classList.remove('done');
       recordBtn.classList.add('recording');
@@ -1111,7 +1093,7 @@
       video.loop = false;
       video.currentTime = 0;
       await new Promise((r) => video.addEventListener('seeked', r, { once: true }));
-      const rec = makeRecorder(mime, true);
+      const rec = makeRecorder(mime);
       rec.recorder.start(1000);
       await video.play();
       await untilDone(
