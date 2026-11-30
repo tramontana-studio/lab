@@ -102,12 +102,12 @@
     .check input { accent-color: var(--fg); margin-top: 2px; }
 
     .slider { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
-    /* Cursore: linea sottile da 1 px, senza bordo; maniglia quadrata piccola */
+    /* Cursore: linea sottile da 2 px, senza bordo; maniglia tonda piccola */
     input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 16px; background: transparent; border: 0; outline-offset: 2px; cursor: pointer; }
-    input[type="range"]::-webkit-slider-runnable-track { height: 1px; background: var(--muted); border: 0; border-radius: 0; }
-    input[type="range"]::-moz-range-track { height: 1px; background: var(--muted); border: 0; border-radius: 0; }
-    input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 10px; height: 10px; margin-top: -4.5px; background: var(--fg); border: 0; border-radius: 0; }
-    input[type="range"]::-moz-range-thumb { width: 10px; height: 10px; background: var(--fg); border: 0; border-radius: 0; }
+    input[type="range"]::-webkit-slider-runnable-track { height: 2px; background: var(--muted); border: 0; border-radius: 0; }
+    input[type="range"]::-moz-range-track { height: 2px; background: var(--muted); border: 0; border-radius: 0; }
+    input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -5px; background: var(--fg); border: 0; border-radius: 50%; }
+    input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; background: var(--fg); border: 0; border-radius: 50%; }
     input[type="range"]:disabled { opacity: .4; cursor: default; }
     .control { display: flex; flex-direction: column; gap: 4px; }
 
