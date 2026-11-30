@@ -51,8 +51,11 @@ h1 { width: calc(11 * var(--sp)); height: calc(6 * var(--sp)); background: #000;
   color: transparent; -webkit-text-fill-color: transparent;
 }
 
-#field { position: fixed; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; z-index: 0; }
+#field { position: fixed; top: 0; left: 0; width: 100%; height: 100%; display: block; pointer-events: none; z-index: 0; }
 h1, .grid { position: relative; z-index: 1; }
+@media (max-width: 720px) {
+  .grid { margin-top: 0; }   /* phones: tiles follow the title from the top instead of sitting at the bottom */
+}
 </style>
 </head>
 <body>
@@ -74,13 +77,22 @@ h1, .grid { position: relative; z-index: 1; }
   var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
   var SP=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sp'))||28, OY=0, W=0,H=0,dpr=1,cols=0,rows=0;
   var mx=-1e4,my=-1e4, sx=-1e4,sy=-1e4, inf=0, infT=0;   // raw / smoothed pointer, influence 0..1
+  var mobile=false;
   function resize(){
-    dpr=Math.min(2,window.devicePixelRatio||1); W=innerWidth; H=innerHeight;
-    cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
-    OY=H%SP; document.documentElement.style.setProperty('--oy',OY+'px'); cols=Math.ceil(W/SP)+1; rows=Math.ceil(H/SP)+2;   // cell edges line up with the page: left at 0, bottom edge at the viewport bottom
+    var de=document.documentElement;
+    mobile=matchMedia('(max-width: 720px)').matches;
+    // phones: shrink the cell so 11 cells + a cell of margin on each side fit the screen
+    SP=mobile?Math.max(20,Math.min(28,Math.floor(innerWidth/13))):28;
+    de.style.setProperty('--sp',SP+'px'); de.style.setProperty('--oy','0px');
+    dpr=Math.min(2,window.devicePixelRatio||1); W=innerWidth;
+    // phones scroll: the field then covers the whole page and is anchored at the top; otherwise it is fixed and anchored at the bottom
+    cv.style.position=mobile?'absolute':'fixed'; cv.style.height='0px';
+    H=mobile?Math.max(innerHeight,de.scrollHeight):innerHeight;
+    cv.style.height=H+'px'; cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
+    OY=mobile?0:H%SP; de.style.setProperty('--oy',OY+'px'); cols=Math.ceil(W/SP)+1; rows=Math.ceil(H/SP)+2;
   }
-  addEventListener('resize',resize); resize();
-  function move(e){ mx=e.clientX; my=e.clientY; infT=1; }
+  addEventListener('resize',resize); addEventListener('load',resize); resize();
+  function move(e){ mx=e.clientX; my=e.clientY+(mobile?scrollY:0); infT=1; }
   addEventListener('pointermove',move,{passive:true});
   addEventListener('pointerdown',move,{passive:true});
   document.addEventListener('pointerleave',function(){infT=0;});
