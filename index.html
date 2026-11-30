@@ -62,7 +62,8 @@ h1 { width: calc(var(--tw) * var(--sp) - 2 * var(--in)); height: calc(2 * var(--
   display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 1em;
   font: 400 var(--wfs, 13px)/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #fff; font-variant-numeric: tabular-nums;
 }
-.wx.flow { position: relative; top: auto; left: auto; width: calc(var(--tw) * var(--sp) - 2 * var(--in)); margin: var(--in) var(--in) calc(var(--sp) + var(--in)); }
+.wx.flow { display: grid; grid-template-columns: 1fr auto; align-content: center; row-gap: .7em; position: relative; top: auto; left: auto; width: calc(var(--tw) * var(--sp) - 2 * var(--in)); margin: var(--in) var(--in) calc(var(--sp) + var(--in)); }
+.wx.flow span:nth-child(even) { justify-self: end; }
 .wx span { white-space: nowrap; display: inline-flex; align-items: center; gap: .5em; }
 .wx svg { width: 1.1em; height: 1.1em; transition: transform 1.2s cubic-bezier(.3,.7,.2,1); }
 
@@ -137,7 +138,7 @@ window.WIND = { kmh: null, gust: null, dir: null };
     // weather module: 18 cells wide, right margin of one cell, level with the title; on narrow screens it sits under the title
     var Nc=Math.floor(W/SP), ww=18, fits=!mobile&&Nc-1-ww>=tw+1;
     document.getElementById('wx').classList.toggle('flow',!fits);
-    var wpx=(fits?ww:tw)*SP-10, fs=Math.max(8,Math.min(13,(wpx-2*tw*SP*.0625)/32));   // the row is ~31em wide: shrink the type on narrow screens so it fits with even gaps
+    var wpx=(fits?ww:tw)*SP-10, fs=Math.max(8,Math.min(13,(wpx-2*tw*SP*.0625)/(fits?32:23.5)));   // one row ~31em wide on desktop; on narrow screens two rows (coordinates | time, temperature | wind) ~23em wide, so the type can be bigger
     de.style.setProperty('--wfs',fs.toFixed(2)+'px'); de.style.setProperty('--ww',ww); de.style.setProperty('--wl',Nc-1-ww);
   }
   addEventListener('resize',resize); addEventListener('load',resize); resize();
