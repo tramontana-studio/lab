@@ -76,6 +76,7 @@ h1, .grid { position: relative; z-index: 1; }
   var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
   var SP=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sp'))||28, OY=0, W=0,H=0,dpr=1,cols=0,rows=0;
   var mx=-1e4,my=-1e4, sx=-1e4,sy=-1e4, inf=0, infT=0;   // raw / smoothed pointer, influence 0..1
+  var P1=Math.random()*6.283, P2=Math.random()*6.283, P3=Math.random()*6.283, P4=Math.random()*6.283, jit=null;
   var mobile=false;
   function resize(){
     var de=document.documentElement;
@@ -98,7 +99,6 @@ h1, .grid { position: relative; z-index: 1; }
   addEventListener('pointerdown',move,{passive:true});
   document.addEventListener('pointerleave',function(){infT=0;});
   addEventListener('blur',function(){infT=0;});
-  var P1=Math.random()*6.283, P2=Math.random()*6.283, P3=Math.random()*6.283, P4=Math.random()*6.283, jit=null;
   var NB=40, last=performance.now(), t0=last, gx=0, gy=0, seen=false;
   var bucketColor=[]; for(var b=0;b<NB;b++) bucketColor[b]=colorAt(b/(NB-1));
   function frame(now){
