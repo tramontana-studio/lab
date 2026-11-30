@@ -145,7 +145,7 @@ window.WIND = { kmh: null, gust: null, dir: null };
   var SP=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sp'))||28, OY=0, W=0,H=0,dpr=1,cols=0,rows=0;
   var mx=-1e4,my=-1e4, sx=-1e4,sy=-1e4, inf=0, infT=0;   // raw / smoothed pointer, influence 0..1
   var imp=null;   // per-dot memory of the cursor's shrinking (the track)
-  var mobile=false;
+  var mobile=false, pageScrolls=false;
   function resize(){
     var de=document.documentElement;
     mobile=matchMedia('(max-width: 720px)').matches;
@@ -155,8 +155,12 @@ window.WIND = { kmh: null, gust: null, dir: null };
     de.style.setProperty('--sp',SP+'px'); de.style.setProperty('--tw',tw); de.style.setProperty('--th',th); de.style.setProperty('--oy','0px');
     dpr=Math.min(2,window.devicePixelRatio||1); W=mobile?vw:innerWidth;
     // phones scroll: the field then covers the whole page and is anchored at the top; otherwise it is fixed and anchored at the bottom
-    cv.style.position=mobile?'absolute':'fixed'; cv.style.height='0px';
-    H=mobile?Math.max(innerHeight,de.scrollHeight):innerHeight;
+    // the canvas must never make the page taller: measure the content without it; if the content fits the screen the canvas is fixed to the viewport, otherwise it covers the whole page
+    cv.style.position='absolute'; cv.style.height='0px';
+    var vh=de.clientHeight, sh=de.scrollHeight;
+    pageScrolls=mobile&&sh>vh+1;
+    cv.style.position=pageScrolls?'absolute':'fixed';
+    H=pageScrolls?sh:(mobile?vh:innerHeight);
     cv.style.height=H+'px'; cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
     OY=mobile?0:H%SP; de.style.setProperty('--oy',OY+'px'); cols=Math.ceil(W/SP)+1; rows=Math.ceil(H/SP)+2;
     // weather module: 18 cells wide, right margin of one cell, level with the title; on narrow screens it sits under the title
@@ -167,7 +171,7 @@ window.WIND = { kmh: null, gust: null, dir: null };
   }
   addEventListener('resize',resize); addEventListener('load',resize); resize();
   var lastMove=0;
-  function move(e){ mx=e.clientX; my=e.clientY+(mobile?scrollY:0); infT=1; lastMove=performance.now(); }
+  function move(e){ mx=e.clientX; my=e.clientY+(pageScrolls?scrollY:0); infT=1; lastMove=performance.now(); }
   addEventListener('pointermove',move,{passive:true});
   addEventListener('pointerdown',move,{passive:true});
   document.addEventListener('pointerleave',function(){infT=0;});
