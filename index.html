@@ -91,19 +91,37 @@ h1, .grid { position: relative; z-index: 1; }
 /* live weather for Trapani (same source as the video generator: Open-Meteo); it also drives the background */
 window.WIND = { kmh: null, gust: null, dir: null };
 (function(){
+  // quick random-letter reveal, left to right with a little jitter per character
+  var calm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches, CH='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  function scramble(el,text,ms){
+    if(calm){ el.textContent=text; return; }
+    var n=text.length, th=[], t0=performance.now(), i;
+    for(i=0;i<n;i++) th.push(i/n*.65+Math.random()*.35);
+    (function step(now){
+      var p=Math.min(1,(now-t0)/ms), s='';
+      for(i=0;i<n;i++) s+=(p>=th[i]||text.charAt(i)===' ')?text.charAt(i):CH.charAt(Math.floor(Math.random()*CH.length));
+      el.textContent=s;
+      if(p<1) requestAnimationFrame(step); else el.textContent=text;
+    })(t0);
+    setTimeout(function(){ el.textContent=text; }, ms+120);   // safety net (e.g. frames paused in a background tab)
+  }
+  var h1=document.querySelector('h1'); scramble(h1,h1.textContent,750);
+  var wc=document.getElementById('wxCoord'); scramble(wc,wc.textContent,750);
   var LAT=38.0171, LON=12.5074, TZ='Europe/Rome';
   var fmtT=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   var fmtZ=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,timeZoneName:'short'});
   function zone(d){ var z=(fmtZ.formatToParts(d).find(function(x){return x.type==='timeZoneName';})||{}).value||'CET'; return z==='GMT+2'?'CEST':z==='GMT+1'?'CET':z; }
-  function clock(){ var d=new Date(); document.getElementById('wxTime').textContent=fmtT.format(d)+' '+zone(d); }
+  var firstClock=true;
+  function clock(){ var d=new Date(), s=fmtT.format(d)+' '+zone(d), el=document.getElementById('wxTime'); if(firstClock){ firstClock=false; scramble(el,s,750); } else el.textContent=s; }
   clock(); setInterval(clock,15000);
+  var firstData=true;
   function load(){
     var url='https://api.open-meteo.com/v1/forecast?latitude='+LAT+'&longitude='+LON+'&current=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kmh&timezone='+encodeURIComponent(TZ);
     fetch(url).then(function(r){return r.json();}).then(function(j){
       var c=j.current; if(!c) throw 0;
       WIND.kmh=c.wind_speed_10m; WIND.gust=c.wind_gusts_10m; WIND.dir=c.wind_direction_10m;
-      document.getElementById('wxTemp').textContent=Math.round(c.temperature_2m)+'°C';
-      document.getElementById('wxWind').textContent=Math.round(c.wind_speed_10m)+'KM/H';
+      var te=document.getElementById('wxTemp'), wi=document.getElementById('wxWind'), ts=Math.round(c.temperature_2m)+'°C', ws=Math.round(c.wind_speed_10m)+'KM/H';
+      if(firstData){ firstData=false; scramble(te,ts,750); scramble(wi,ws,750); } else { te.textContent=ts; wi.textContent=ws; }
       // arrow points where the wind blows to (direction + 180)
       document.getElementById('wxArrow').style.transform='rotate('+(c.wind_direction_10m+180)+'deg)';
     }).catch(function(){ setTimeout(load,15000); });
