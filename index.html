@@ -69,6 +69,8 @@ h1 { width: calc(var(--tw) * var(--sp) - 2 * var(--in)); height: calc(var(--hh, 
 .wx span { white-space: nowrap; display: inline-flex; align-items: center; gap: .5em; }
 .wx svg { width: 1.1em; height: 1.1em; transition: transform 1.2s cubic-bezier(.3,.7,.2,1); }
 
+html { overscroll-behavior: none; }
+html.fit, html.fit body { overflow: hidden; }   /* content fits the screen: no scrolling or rubber-banding (iOS Safari) */
 #field { position: fixed; top: 0; left: 0; width: 100%; height: 100%; display: block; pointer-events: none; z-index: 0; }
 h1, .grid { position: relative; z-index: 1; }
 </style>
@@ -159,6 +161,7 @@ window.WIND = { kmh: null, gust: null, dir: null };
     cv.style.position='absolute'; cv.style.height='0px';
     var vh=de.clientHeight, sh=de.scrollHeight;
     pageScrolls=mobile&&sh>vh+1;
+    de.classList.toggle('fit',!pageScrolls);
     cv.style.position=pageScrolls?'absolute':'fixed';
     H=pageScrolls?sh:(mobile?vh:innerHeight);
     cv.style.height=H+'px'; cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
