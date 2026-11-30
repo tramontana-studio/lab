@@ -24,9 +24,11 @@ body {
   min-height: 100vh; background: #000; color: #fff;
   font: 12px/1.4 var(--mono); letter-spacing: .03em;
   padding: 24px;
+  display: flex; flex-direction: column;
 }
 h1 { font: 400 16px/1.2 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #fff; margin-bottom: 28px; }
 .grid {
+  margin-top: auto;
   display: grid; gap: 16px;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
 }
@@ -38,7 +40,7 @@ h1 { font: 400 16px/1.2 var(--mono); letter-spacing: .08em; text-transform: uppe
 }
 .tile:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .tile span {
-  position: absolute; left: 12.5cqw; bottom: 17cqh;
+  position: absolute; left: 6.25cqw; bottom: 8.5cqh;
   font: 400 9.8cqw/1.02 var(--sans); letter-spacing: .01em; font-kerning: normal;
   background: linear-gradient(180deg, #d3f1ff 0%, #ddf2ff 10%, #e8f3fe 20%, #f3f3fe 30%, #f8edf6 40%, #fce6ef 50%, #ffe0e1 60%, #fed8c6 70%, #fed2ab 80%, #febe94 90%, #ff9d80 100%);
   -webkit-background-clip: text; background-clip: text;
