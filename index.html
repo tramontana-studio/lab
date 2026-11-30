@@ -141,7 +141,7 @@ window.WIND = { kmh: null, gust: null, dir: null };
     var Nc=Math.floor(W/SP), ww=18, fits=!mobile&&Nc-1-ww>=tw+1;
     document.getElementById('wx').classList.toggle('flow',!fits);
     var wpx=(fits?ww:tw)*SP-10, fs=Math.max(8,Math.min(13,(wpx-2*tw*SP*.0625)/(fits?32:23.5)));   // one row ~31em wide on desktop; on narrow screens two rows (coordinates | time, temperature | wind) ~23em wide, so the type can be bigger
-    de.style.setProperty('--wfs',fs.toFixed(2)+'px'); de.style.setProperty('--ww',ww); de.style.setProperty('--hh',fits?2:3);   // header tiles: 2 cells side by side, 3 cells when stacked on narrow screens de.style.setProperty('--wl',Nc-1-ww);
+    de.style.setProperty('--wfs',fs.toFixed(2)+'px'); de.style.setProperty('--ww',ww); de.style.setProperty('--hh',fits?2:3); de.style.setProperty('--wl',Nc-1-ww);   // header tiles: 2 cells side by side, 3 cells when stacked on narrow screens
   }
   addEventListener('resize',resize); addEventListener('load',resize); resize();
   var lastMove=0;
