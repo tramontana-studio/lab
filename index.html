@@ -30,7 +30,7 @@ body {
   padding: var(--sp); padding-top: calc(var(--sp) + var(--oy, 0px));   /* --oy: the field's row offset, set from JS */
   display: flex; flex-direction: column;
 }
-h1 { width: calc(var(--tw) * var(--sp) - 2 * var(--in)); height: calc(2 * var(--sp) - 2 * var(--in)); background: #000; display: flex; align-items: center; padding: 0 0 0 calc(var(--tw) * var(--sp) * .0625); font: 400 var(--wfs, 13px)/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #fff; margin: var(--in) var(--in) calc(var(--sp) + var(--in)); }  /* a tile: as wide as the project tiles, 2 cells high, text centred */
+h1 { width: calc(var(--tw) * var(--sp) - 2 * var(--in)); height: calc(var(--hh, 2) * var(--sp) - 2 * var(--in)); background: #000; display: flex; align-items: center; padding: 0 0 0 calc(var(--tw) * var(--sp) * .0625); font: 400 var(--wfs, 13px)/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #fff; margin: var(--in) var(--in) calc(var(--sp) + var(--in)); }  /* a tile: as wide as the project tiles, 2 cells high, text centred */
 .grid {
   display: grid; gap: var(--sp);
   grid-template-columns: repeat(auto-fill, calc(var(--tw) * var(--sp)));
@@ -57,14 +57,15 @@ h1 { width: calc(var(--tw) * var(--sp) - 2 * var(--in)); height: calc(2 * var(--
 .wx {
   position: absolute; z-index: 1; background: #000;
   top: calc(var(--sp) + var(--oy, 0px) + var(--in)); left: calc(var(--wl, 0) * var(--sp) + var(--in));
-  width: calc(var(--ww, 18) * var(--sp) - 2 * var(--in)); height: calc(2 * var(--sp) - 2 * var(--in));
+  width: calc(var(--ww, 18) * var(--sp) - 2 * var(--in)); height: calc(var(--hh, 2) * var(--sp) - 2 * var(--in));
   padding: 0 calc(var(--tw) * var(--sp) * .0625);
   display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 1em;
   font: 400 var(--wfs, 13px)/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #fff; font-variant-numeric: tabular-nums;
 }
-.wx.flow { flex-wrap: wrap; justify-content: flex-start; align-content: center; gap: .55em 1.8em; position: relative; top: auto; left: auto; width: calc(var(--tw) * var(--sp) - 2 * var(--in)); margin: var(--in) var(--in) calc(var(--sp) + var(--in)); }
-.wxbr { display: none; }
-.wx.flow .wxbr { display: block; flex-basis: 100%; height: 0; margin: -.275em 0; }   /* narrow screens: line break after the time, so temperature and wind share row two */
+.wx.flow { position: relative; top: auto; left: auto; width: calc(var(--tw) * var(--sp) - 2 * var(--in)); margin: var(--in) var(--in) calc(var(--sp) + var(--in)); }
+.wxr { display: contents; }
+.wx.flow { flex-direction: column; justify-content: space-evenly; align-items: flex-start; gap: 0; }   /* narrow screens: two rows, equal space above, between and below */
+.wx.flow .wxr { display: flex; gap: 1.8em; }
 .wx span { white-space: nowrap; display: inline-flex; align-items: center; gap: .5em; }
 .wx svg { width: 1.1em; height: 1.1em; transition: transform 1.2s cubic-bezier(.3,.7,.2,1); }
 
@@ -76,11 +77,10 @@ h1, .grid { position: relative; z-index: 1; }
 <canvas id="field" aria-hidden="true"></canvas>
 <h1>lab.tramontana</h1>
 <div class="wx flow" id="wx" aria-label="Meteo a Trapani">
-  <span id="wxCoord">38.0171° N, 12.5074° E</span>
-  <span id="wxTime">--:-- CET</span>
-  <i class="wxbr"></i>
-  <span id="wxTemp">--°C</span>
-  <span><svg id="wxArrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"><path d="M8 14V2M8 2L4 6M8 2L12 6"/></svg><b id="wxWind" style="font-weight:400">--KM/H</b></span>
+  <div class="wxr"><span id="wxCoord">38.0171° N, 12.5074° E</span>
+  <span id="wxTime">--:-- CET</span></div>
+  <div class="wxr"><span id="wxTemp">--°C</span>
+  <span><svg id="wxArrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"><path d="M8 14V2M8 2L4 6M8 2L12 6"/></svg><b id="wxWind" style="font-weight:400">--KM/H</b></span></div>
 </div>
 <main class="grid">
   <!-- one <a class="tile"> per project: folder link + title split over two lines -->
@@ -141,7 +141,7 @@ window.WIND = { kmh: null, gust: null, dir: null };
     var Nc=Math.floor(W/SP), ww=18, fits=!mobile&&Nc-1-ww>=tw+1;
     document.getElementById('wx').classList.toggle('flow',!fits);
     var wpx=(fits?ww:tw)*SP-10, fs=Math.max(8,Math.min(13,(wpx-2*tw*SP*.0625)/(fits?32:23.5)));   // one row ~31em wide on desktop; on narrow screens two rows (coordinates | time, temperature | wind) ~23em wide, so the type can be bigger
-    de.style.setProperty('--wfs',fs.toFixed(2)+'px'); de.style.setProperty('--ww',ww); de.style.setProperty('--wl',Nc-1-ww);
+    de.style.setProperty('--wfs',fs.toFixed(2)+'px'); de.style.setProperty('--ww',ww); de.style.setProperty('--hh',fits?2:3);   // header tiles: 2 cells side by side, 3 cells when stacked on narrow screens de.style.setProperty('--wl',Nc-1-ww);
   }
   addEventListener('resize',resize); addEventListener('load',resize); resize();
   var lastMove=0;
