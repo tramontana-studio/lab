@@ -93,7 +93,8 @@ h1, .grid { position: relative; z-index: 1; }
     OY=mobile?0:H%SP; de.style.setProperty('--oy',OY+'px'); cols=Math.ceil(W/SP)+1; rows=Math.ceil(H/SP)+2;
   }
   addEventListener('resize',resize); addEventListener('load',resize); resize();
-  function move(e){ mx=e.clientX; my=e.clientY+(mobile?scrollY:0); infT=1; }
+  var lastMove=0;
+  function move(e){ mx=e.clientX; my=e.clientY+(mobile?scrollY:0); infT=1; lastMove=performance.now(); }
   addEventListener('pointermove',move,{passive:true});
   addEventListener('pointerdown',move,{passive:true});
   document.addEventListener('pointerleave',function(){infT=0;});
@@ -105,6 +106,7 @@ h1, .grid { position: relative; z-index: 1; }
     // smooth the pointer and its influence (exponential easing)
     if(!seen){ if(mx>-9e3){ seen=true; sx=mx; sy=my; gx=mx; gy=my; } else { gx=W/2; gy=H/2; } }
     else { var kp=1-Math.exp(-dt*28); sx+=(mx-sx)*kp; sy+=(my-sy)*kp; var kg=1-Math.exp(-dt*14); gx+=(sx-gx)*kg; gy+=(sy-gy)*kg; }
+    if(infT&&now-lastMove>500) infT=0;   // pointer at rest: the effect fades out
     inf+=(infT-inf)*(1-Math.exp(-dt*3.2));
     var dec=Math.exp(-dt*1.1); if(!imp||imp.length!==cols*rows) imp=new Float32Array(cols*rows);
     var GR=Math.max(W,H)*.5, CR=Math.max(200,Math.min(320,Math.min(W,H)*.4));   // CR: reach of the cursor                  // radial gradient reaches the last colour at this distance
