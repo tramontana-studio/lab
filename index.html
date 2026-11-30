@@ -72,16 +72,14 @@ h1, .grid { position: relative; z-index: 1; }
   function colorAt(f){ f=Math.max(0,Math.min(1,f))*(RGB.length-1); var i=Math.min(RGB.length-2,Math.floor(f)),u=f-i,a=RGB[i],b=RGB[i+1];
     return 'rgb('+Math.round(a[0]+(b[0]-a[0])*u)+','+Math.round(a[1]+(b[1]-a[1])*u)+','+Math.round(a[2]+(b[2]-a[2])*u)+')'; }
   var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var SP=40, W=0,H=0,dpr=1,cols=0,rows=0,ang,len,rowColor=[];
+  var SP=34, W=0,H=0,dpr=1,cols=0,rows=0,ang,len,rowColor=[];
   var mx=-1e4,my=-1e4, sx=-1e4,sy=-1e4, inf=0, infT=0;   // raw / smoothed pointer, influence 0..1
   function resize(){
     dpr=Math.min(2,window.devicePixelRatio||1); W=innerWidth; H=innerHeight;
     cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
     cols=Math.ceil(W/SP)+1; rows=Math.ceil(H/SP)+1;
     ang=new Float32Array(cols*rows); len=new Float32Array(cols*rows);
-    var seeded=false; // start from the resting field so there is no pop-in
-    for(var j=0;j<rows;j++){ rowColor[j]=colorAt((j*SP+SP/2)/H); }
-  }
+      }
   addEventListener('resize',resize); resize();
   function move(e){ mx=e.clientX; my=e.clientY; infT=1; }
   addEventListener('pointermove',move,{passive:true});
@@ -89,40 +87,45 @@ h1, .grid { position: relative; z-index: 1; }
   document.addEventListener('pointerleave',function(){infT=0;});
   addEventListener('blur',function(){infT=0;});
   function wrapPi(a){ while(a>Math.PI)a-=2*Math.PI; while(a<-Math.PI)a+=2*Math.PI; return a; }
-  var last=performance.now(), t0=last, primed=false;
+  var NB=40, last=performance.now(), t0=last, primed=false, gx=0, gy=0, seen=false;
+  var bucketColor=[]; for(var b=0;b<NB;b++) bucketColor[b]=colorAt(b/(NB-1));
   function frame(now){
     var dt=Math.min(.05,(now-last)/1000); last=now; var t=reduce?0:(now-t0)/1000;
     // smooth the pointer and its influence (exponential easing)
-    if(sx<-9e3){ sx=mx; sy=my; } else { var kp=1-Math.exp(-dt*7); sx+=(mx-sx)*kp; sy+=(my-sy)*kp; }
+    if(!seen){ if(mx>-9e3){ seen=true; sx=mx; sy=my; gx=mx; gy=my; } else { gx=W/2; gy=H/2; } }
+    else { var kp=1-Math.exp(-dt*7); sx+=(mx-sx)*kp; sy+=(my-sy)*kp; var kg=1-Math.exp(-dt*4); gx+=(sx-gx)*kg; gy+=(sy-gy)*kg; }
     inf+=(infT-inf)*(1-Math.exp(-dt*3.2));
-    var R=Math.max(240,Math.min(420,Math.min(W,H)*.45)), kA=primed?1-Math.exp(-dt*5.5):1, kL=primed?1-Math.exp(-dt*6.5):1;
+    var R=Math.max(220,Math.min(380,Math.min(W,H)*.42)), kA=primed?1-Math.exp(-dt*5.5):1, kL=primed?1-Math.exp(-dt*6.5):1;
+    var GR=Math.max(W,H)*.5;                 // radial gradient reaches the last colour at this distance
     ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H);
-    ctx.lineWidth=1.4; ctx.lineCap='round'; ctx.globalAlpha=.8;
+    ctx.lineWidth=1.2; ctx.lineCap='round'; ctx.globalAlpha=.85;
+    var paths=[]; for(var b=0;b<NB;b++) paths[b]=null;
+    var rot=1.1+.3*Math.sin(t*.7);           // the swirl breathes, so the field keeps flowing around the cursor
     for(var j=0;j<rows;j++){
-      var y=j*SP+SP/2, any=false; ctx.beginPath();
+      var y=j*SP+SP/2;
       for(var i=0;i<cols;i++){
         var x=i*SP+SP/2, k=j*cols+i;
-        // resting flow: slow drifting swirl of waves
-        var a0=Math.sin(x*.0043+t*.21)*1.7+Math.cos(y*.0051-t*.17)*1.5+Math.sin((x+y)*.0027+t*.13)*1.2;
-        var vx=Math.cos(a0)*.55, vy=Math.sin(a0)*.55, l0=.62+.14*Math.sin(x*.006+y*.004+t*.3);
-        var m=l0;
-        // cursor: a vortex that also pulls inward; lines shrink to nothing right at the pointer
+        // resting flow: waves travelling across the page
+        var a0=Math.sin(x*.0043+t*.55)*1.7+Math.cos(y*.0051-t*.42)*1.5+Math.sin((x+y)*.0027+t*.33)*1.2;
+        var vx=Math.cos(a0)*.55, vy=Math.sin(a0)*.55, m=.62+.14*Math.sin(x*.006+y*.004+t*.7);
+        // cursor: spiral flow; lines get shorter the closer they are, down to a dot at the pointer
         var dx=sx-x, dy=sy-y, d=Math.sqrt(dx*dx+dy*dy)+1e-3;
-        if(inf>.002 && d<R*1.6){
-          var f=Math.exp(-(d*d)/(R*R*.55))*inf, ux=dx/d, uy=dy/d;
-          var rot=1.15; // rotate the pull by ~66 deg: spiral
+        if(inf>.002 && d<R*1.7){
+          var f=Math.exp(-(d*d)/(R*R*.8))*inf, ux=dx/d, uy=dy/d;
           var cx=ux*Math.cos(rot)-uy*Math.sin(rot), cy=ux*Math.sin(rot)+uy*Math.cos(rot);
-          vx=vx*(1-f)+cx*f*1.6; vy=vy*(1-f)+cy*f*1.6;
-          var core=Math.min(1,d/(R*.32)); m=(l0*(1-f)+(1.5)*f)*(1-f*(1-core));
+          vx=vx*(1-f)+cx*f*2.2; vy=vy*(1-f)+cy*f*2.2;
+          var q=Math.min(1,d/(R*.55)); q=q*q*(3-2*q);           // 0 at the cursor, 1 from R*.55 outwards
+          m*=1-inf*(1-q)*.97;
         }
         var ta=Math.atan2(vy,vx), tl=m;
         if(!primed){ ang[k]=ta; len[k]=tl; } else { ang[k]+=wrapPi(ta-ang[k])*kA; len[k]+=(tl-len[k])*kL; }
-        var L=len[k]*SP; if(L<.6) continue;
-        var ca=Math.cos(ang[k])*L*.5, sa=Math.sin(ang[k])*L*.5;
-        ctx.moveTo(x-ca,y-sa); ctx.lineTo(x+ca,y+sa); any=true;
+        var L=Math.max(.9,len[k]*SP*.62), ca=Math.cos(ang[k])*L*.5, sa=Math.sin(ang[k])*L*.5;
+        // radial gradient centred on the (eased) cursor
+        var gd=Math.sqrt((x-gx)*(x-gx)+(y-gy)*(y-gy))/GR, bi=Math.min(NB-1,Math.round(Math.min(1,gd)*(NB-1)));
+        var p=paths[bi]||(paths[bi]=new Path2D()); p.moveTo(x-ca,y-sa); p.lineTo(x+ca,y+sa);
       }
-      if(any){ ctx.strokeStyle=rowColor[j]; ctx.stroke(); }
     }
+    for(var b=0;b<NB;b++){ if(paths[b]){ ctx.strokeStyle=bucketColor[b]; ctx.stroke(paths[b]); } }
     primed=true; requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
