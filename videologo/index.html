@@ -66,8 +66,9 @@
     .brand { font: 400 26px/1 var(--sans); letter-spacing: .01em; font-kerning: normal; }
     .group { display: flex; flex-direction: column; gap: 8px; }
     .sub { display: flex; flex-direction: column; gap: 8px; }
-    .back { color: var(--muted); text-transform: uppercase; font-size: 10px; letter-spacing: .08em; text-decoration: none; transition: color .2s; }
-    .back:hover, .back:focus-visible { color: var(--fg); }
+    .back { position: fixed; top: 24px; left: 24px; z-index: 10; display: block; width: 32px; height: 32px; color: #fff; transition: opacity .2s; }
+    .back svg { display: block; }
+    .back:hover, .back:focus-visible { opacity: .6; }
     .label { color: var(--muted); text-transform: uppercase; font-size: 10px; letter-spacing: .08em; }
     .hint { color: var(--muted); }
     .hint.error { color: var(--rec); }
@@ -144,8 +145,9 @@
     <p class="drop-hint" id="dropHint">Trascina qui un video oppure usa «Carica video»</p>
   </div>
 
+  <a class="back" href="../" aria-label="Torna a tramontana lab"><svg width="32" height="32" viewBox="0 0 90 90" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="45.0037" cy="45" r="43.5" stroke-width="3" stroke="currentColor"/><path d="M61.5028 45L28.6425 45M42.4068 60.75L28.5028 45L42.4068 29.25" stroke-width="3" stroke="currentColor"/></svg></a>
   <aside class="panel">
-    <div class="group" style="gap:6px"><a class="back" href="../">← tramontana lab</a><h1 class="brand">video generator</h1></div>
+    <h1 class="brand">video generator</h1>
 
     <div class="group">
       <span class="label">Video</span>
