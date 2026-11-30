@@ -14,7 +14,7 @@
     }
 @property --k { syntax: '<number>'; inherits: true; initial-value: 0; }
 :root {
-  --tw: 11; --th: 4;     /* tile size in cells (phones: adjusted from JS so margins are equal) */
+  --tw: 11; --th: 6;     /* tile size in cells (phones: adjusted from JS so margins are equal) */
   --in: 5px;            /* tiles sit this far inside their cells so edge dots are not cut */
   --sp: 28px;           /* field cell size: tiles and gaps are whole cells */
   --fg: #f2f2f2;
@@ -81,8 +81,8 @@ h1, .grid { position: relative; z-index: 1; }
     var de=document.documentElement;
     mobile=matchMedia('(max-width: 720px)').matches;
     // phones: the page is a whole number of cells wide, so left and right margins are equal (one cell each) and the tile fills the rest
-    var vw=de.clientWidth, tw=11, th=4;
-    if(mobile){ var N=Math.max(10,Math.round(vw/28)); SP=vw/N; tw=N-2; th=4; } else SP=28;
+    var vw=de.clientWidth, tw=11, th=6;
+    if(mobile){ var N=Math.max(10,Math.round(vw/28)); SP=vw/N; tw=N-2; th=6; } else SP=28;
     de.style.setProperty('--sp',SP+'px'); de.style.setProperty('--tw',tw); de.style.setProperty('--th',th); de.style.setProperty('--oy','0px');
     dpr=Math.min(2,window.devicePixelRatio||1); W=mobile?vw:innerWidth;
     // phones scroll: the field then covers the whole page and is anchored at the top; otherwise it is fixed and anchored at the bottom
