@@ -72,7 +72,7 @@ h1, .grid { position: relative; z-index: 1; }
   function colorAt(f){ f=Math.max(0,Math.min(1,f))*(RGB.length-1); var i=Math.min(RGB.length-2,Math.floor(f)),u=f-i,a=RGB[i],b=RGB[i+1];
     return 'rgb('+Math.round(a[0]+(b[0]-a[0])*u)+','+Math.round(a[1]+(b[1]-a[1])*u)+','+Math.round(a[2]+(b[2]-a[2])*u)+')'; }
   var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var SP=34, W=0,H=0,dpr=1,cols=0,rows=0,ang,len,rowColor=[];
+  var SP=28, W=0,H=0,dpr=1,cols=0,rows=0,ang,len,rowColor=[];
   var mx=-1e4,my=-1e4, sx=-1e4,sy=-1e4, inf=0, infT=0;   // raw / smoothed pointer, influence 0..1
   function resize(){
     dpr=Math.min(2,window.devicePixelRatio||1); W=innerWidth; H=innerHeight;
@@ -98,7 +98,7 @@ h1, .grid { position: relative; z-index: 1; }
     var R=Math.max(340,Math.min(680,Math.min(W,H)*.75)), kA=primed?1-Math.exp(-dt*5.5):1, kL=primed?1-Math.exp(-dt*6.5):1;
     var GR=Math.max(W,H)*.5;                 // radial gradient reaches the last colour at this distance
     ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H);
-    ctx.lineWidth=1.2; ctx.lineCap='round'; ctx.globalAlpha=.85;
+    ctx.lineWidth=1; ctx.lineCap='round'; ctx.globalAlpha=.85;
     var paths=[]; for(var b=0;b<NB;b++) paths[b]=null;
     var rot=1.1+.35*Math.sin(t*.9);           // the swirl breathes, so the field keeps flowing around the cursor
     for(var j=0;j<rows;j++){
@@ -119,7 +119,7 @@ h1, .grid { position: relative; z-index: 1; }
         }
         var ta=Math.atan2(vy,vx), tl=m;
         if(!primed){ ang[k]=ta; len[k]=tl; } else { ang[k]+=wrapPi(ta-ang[k])*kA; len[k]+=(tl-len[k])*kL; }
-        var L=Math.max(.9,len[k]*SP*.62), ca=Math.cos(ang[k])*L*.5, sa=Math.sin(ang[k])*L*.5;
+        var L=Math.max(.9,len[k]*SP*.5), ca=Math.cos(ang[k])*L*.5, sa=Math.sin(ang[k])*L*.5;
         // radial gradient centred on the (eased) cursor
         var gd=Math.sqrt((x-gx)*(x-gx)+(y-gy)*(y-gy))/GR, bi=Math.min(NB-1,Math.round((1-Math.min(1,gd))*(NB-1)));
         var p=paths[bi]||(paths[bi]=new Path2D()); p.moveTo(x-ca,y-sa); p.lineTo(x+ca,y+sa);
