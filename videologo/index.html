@@ -419,7 +419,7 @@
     const EXTRA_SPACES = [0, 0, 0, 0, 0, 1, 2, 3, 4, 5];
     const FREQ = 0.6;
     const WIND_MAX = 100 / 3.6;
-    const SETTINGS = { speedMin: 0.5, speedMax: 3, ampMin: 5, ampMax: 30 };
+    const SETTINGS = { speedMin: 0.2, speedMax: 6, ampMin: 1, ampMax: 30 };
     const SITE_FONT_SIZE = 37.5; // le ampiezze del sito sono in px a questo corpo
     const map = (v, min, max) => min + (Math.max(0, Math.min(WIND_MAX, v ?? 0)) / WIND_MAX) * (max - min);
     let t = 0, freezeT = false; // freezeT: ferma l'animazione del logo tra le due registrazioni
@@ -1093,6 +1093,9 @@
       video.loop = false;
       video.currentTime = 0;
       await new Promise((r) => video.addEventListener('seeked', r, { once: true }));
+      // Il logo riparte da zero e si aspettano alcuni fotogrammi, così il canvas mostra davvero il primo fotogramma del video
+      t = 0;
+      for (let i = 0; i < 4; i++) await new Promise((r) => requestAnimationFrame(r));
       const rec = makeRecorder(mime);
       rec.recorder.start(1000);
       await video.play();
