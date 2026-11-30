@@ -25,7 +25,7 @@ body {
   font: 12px/1.4 var(--mono); letter-spacing: .03em;
   padding: 24px;
 }
-h1 { font: inherit; font-weight: 400; color: #fff; margin-bottom: 24px; }
+h1 { font: 400 16px/1.2 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #fff; margin-bottom: 28px; }
 .grid {
   display: grid; gap: 16px;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
@@ -34,14 +34,15 @@ h1 { font: inherit; font-weight: 400; color: #fff; margin-bottom: 24px; }
   position: relative; display: block; aspect-ratio: 16 / 9;
   container-type: size; background: #000; text-decoration: none;
   border: 1px solid transparent;
-  border-image: linear-gradient(180deg, #c9dcff 0%, #3a3f55 45%, #ffb9a0 100%) 1;
+  border-image: linear-gradient(180deg, #d3f1ff 0%, #4a5266 50%, #ff9d80 100%) 1;
 }
-.tile:hover { border-image: linear-gradient(180deg, #ffffff 0%, #8a8fa8 45%, #ffcdb8 100%) 1; }
+.tile:hover { border-image: linear-gradient(180deg, #d3f1ff 0%, #9aa3b8 50%, #ff9d80 100%) 1; }
 .tile:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .tile span {
-  position: absolute; left: 12.5%; bottom: 18%;
+  position: absolute; inset: 0; display: flex; align-items: flex-end;
+  padding: 0 0 15cqh 12.5cqw;
   font: 400 9.8cqw/1.02 var(--sans); letter-spacing: .01em; font-kerning: normal;
-  background: linear-gradient(180deg, #ffffff 0%, #f1e6ff 30%, #ffcfae 55%, #ff8f86 100%);
+  background: linear-gradient(180deg, #d3f1ff 0%, #ddf2ff 10%, #e8f3fe 20%, #f3f3fe 30%, #f8edf6 40%, #fce6ef 50%, #ffe0e1 60%, #fed8c6 70%, #fed2ab 80%, #febe94 90%, #ff9d80 100%);
   -webkit-background-clip: text; background-clip: text;
   color: transparent; -webkit-text-fill-color: transparent;
 }
