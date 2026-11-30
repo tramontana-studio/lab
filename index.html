@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>tramontana lab</title>
+<title>lab.tramontana</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&display=swap" rel="stylesheet">
 <style>
@@ -30,7 +30,7 @@ body {
   padding: var(--sp); padding-top: calc(var(--sp) + var(--oy, 0px));   /* --oy: the field's row offset, set from JS */
   display: flex; flex-direction: column;
 }
-h1 { width: calc(var(--tw) * var(--sp) - 2 * var(--in)); height: calc(2 * var(--sp) - 2 * var(--in)); background: #000; display: flex; align-items: flex-start; padding: calc(.51 * var(--sp)) 0 0 calc(var(--tw) * var(--sp) * .0625); font: 400 13px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #fff; margin: var(--in) var(--in) calc(var(--sp) + var(--in)); }  /* a tile: as wide as the project tiles, 2 cells high, text top left */
+h1 { width: calc(var(--tw) * var(--sp) - 2 * var(--in)); height: calc(2 * var(--sp) - 2 * var(--in)); background: #000; display: flex; align-items: center; padding: 0 0 0 calc(var(--tw) * var(--sp) * .0625); font: 400 var(--wfs, 13px)/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #fff; margin: var(--in) var(--in) calc(var(--sp) + var(--in)); }  /* a tile: as wide as the project tiles, 2 cells high, text centred */
 .grid {
   display: grid; gap: var(--sp);
   grid-template-columns: repeat(auto-fill, calc(var(--tw) * var(--sp)));
@@ -58,11 +58,11 @@ h1 { width: calc(var(--tw) * var(--sp) - 2 * var(--in)); height: calc(2 * var(--
   position: absolute; z-index: 1; background: #000;
   top: calc(var(--sp) + var(--oy, 0px) + var(--in)); left: calc(var(--wl, 0) * var(--sp) + var(--in));
   width: calc(var(--ww, 18) * var(--sp) - 2 * var(--in)); height: calc(2 * var(--sp) - 2 * var(--in));
-  padding: calc(.51 * var(--sp)) calc(var(--tw) * var(--sp) * .0625) 0;
-  display: flex; flex-wrap: wrap; align-content: flex-start; gap: .35em 1.8em;
-  font: 400 13px/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #fff; font-variant-numeric: tabular-nums;
+  padding: 0 calc(var(--tw) * var(--sp) * .0625);
+  display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 1em;
+  font: 400 var(--wfs, 13px)/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #fff; font-variant-numeric: tabular-nums;
 }
-.wx.flow { padding-top: calc(.3 * var(--sp)); position: relative; top: auto; left: auto; width: calc(var(--tw) * var(--sp) - 2 * var(--in)); margin: var(--in) var(--in) calc(var(--sp) + var(--in)); }
+.wx.flow { position: relative; top: auto; left: auto; width: calc(var(--tw) * var(--sp) - 2 * var(--in)); margin: var(--in) var(--in) calc(var(--sp) + var(--in)); }
 .wx span { white-space: nowrap; display: inline-flex; align-items: center; gap: .5em; }
 .wx svg { width: 1.1em; height: 1.1em; transition: transform 1.2s cubic-bezier(.3,.7,.2,1); }
 
@@ -72,7 +72,7 @@ h1, .grid { position: relative; z-index: 1; }
 </head>
 <body>
 <canvas id="field" aria-hidden="true"></canvas>
-<h1>tramontana lab</h1>
+<h1>lab.tramontana</h1>
 <div class="wx flow" id="wx" aria-label="Meteo a Trapani">
   <span id="wxCoord">38.0171° N, 12.5074° E</span>
   <span id="wxTime">--:-- CET</span>
@@ -136,7 +136,9 @@ window.WIND = { kmh: null, gust: null, dir: null };
     OY=mobile?0:H%SP; de.style.setProperty('--oy',OY+'px'); cols=Math.ceil(W/SP)+1; rows=Math.ceil(H/SP)+2;
     // weather module: 18 cells wide, right margin of one cell, level with the title; on narrow screens it sits under the title
     var Nc=Math.floor(W/SP), ww=18, fits=!mobile&&Nc-1-ww>=tw+1;
-    document.getElementById('wx').classList.toggle('flow',!fits); de.style.setProperty('--ww',ww); de.style.setProperty('--wl',Nc-1-ww);
+    document.getElementById('wx').classList.toggle('flow',!fits);
+    var wpx=(fits?ww:tw)*SP-10, fs=Math.max(8,Math.min(13,(wpx-2*tw*SP*.0625)/32));   // the row is ~31em wide: shrink the type on narrow screens so it fits with even gaps
+    de.style.setProperty('--wfs',fs.toFixed(2)+'px'); de.style.setProperty('--ww',ww); de.style.setProperty('--wl',Nc-1-ww);
   }
   addEventListener('resize',resize); addEventListener('load',resize); resize();
   var lastMove=0;
