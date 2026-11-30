@@ -15,6 +15,7 @@
 @property --k { syntax: '<number>'; inherits: true; initial-value: 0; }
 :root {
   --tw: 11; --th: 4;     /* tile size in cells (phones: adjusted from JS so margins are equal) */
+  --in: 5px;            /* tiles sit this far inside their cells so edge dots are not cut */
   --sp: 28px;           /* field cell size: tiles and gaps are whole cells */
   --fg: #f2f2f2;
   --sans: "Tramontana Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
@@ -29,13 +30,14 @@ body {
   padding: var(--sp); padding-top: calc(var(--sp) + var(--oy, 0px));   /* --oy: the field's row offset, set from JS */
   display: flex; flex-direction: column;
 }
-h1 { width: calc(var(--tw) * var(--sp)); height: calc(2 * var(--sp)); background: #000; display: flex; align-items: flex-start; padding: calc(.51 * var(--sp)) 0 0 calc(var(--tw) * var(--sp) * .0625); font: 400 16px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #fff; margin-bottom: var(--sp); }  /* a tile: as wide as the project tiles, 2 cells high, text top left */
+h1 { width: calc(var(--tw) * var(--sp) - 2 * var(--in)); height: calc(2 * var(--sp) - 2 * var(--in)); background: #000; display: flex; align-items: flex-start; padding: calc(.51 * var(--sp)) 0 0 calc(var(--tw) * var(--sp) * .0625); font: 400 16px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #fff; margin: var(--in) var(--in) calc(var(--sp) + var(--in)); }  /* a tile: as wide as the project tiles, 2 cells high, text top left */
 .grid {
   display: grid; gap: var(--sp);
   grid-template-columns: repeat(auto-fill, calc(var(--tw) * var(--sp)));
   grid-auto-rows: calc(var(--th) * var(--sp));
 }
 .tile {
+  margin: var(--in);
   --g: linear-gradient(180deg, color-mix(in srgb, #d2f0fe calc(100% - var(--k) * 100%), #fff) 0%, color-mix(in srgb, #dcf1fe calc(100% - var(--k) * 100%), #fff) 10%, color-mix(in srgb, #e6f3fe calc(100% - var(--k) * 100%), #fff) 20%, color-mix(in srgb, #f1f4fe calc(100% - var(--k) * 100%), #fff) 30%, color-mix(in srgb, #f6eff8 calc(100% - var(--k) * 100%), #fff) 40%, color-mix(in srgb, #fae8f1 calc(100% - var(--k) * 100%), #fff) 50%, color-mix(in srgb, #fee2ea calc(100% - var(--k) * 100%), #fff) 60%, color-mix(in srgb, #fedcd5 calc(100% - var(--k) * 100%), #fff) 70%, color-mix(in srgb, #fed6bd calc(100% - var(--k) * 100%), #fff) 80%, color-mix(in srgb, #fed0a5 calc(100% - var(--k) * 100%), #fff) 90%, color-mix(in srgb, #feb890 calc(100% - var(--k) * 100%), #fff) 100%);
   transition: --k .35s ease;
   position: relative; display: block;
