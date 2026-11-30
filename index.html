@@ -29,7 +29,7 @@ body {
   padding: var(--sp); padding-top: calc(var(--sp) + var(--oy, 0px));   /* --oy: the field's row offset, set from JS */
   display: flex; flex-direction: column;
 }
-h1 { width: calc(var(--tw) * var(--sp)); height: calc(var(--th) * var(--sp)); background: #000; display: flex; align-items: flex-start; padding: calc(var(--th) * var(--sp) * .085) 0 0 calc(var(--tw) * var(--sp) * .0625); font: 400 16px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #fff; margin-bottom: var(--sp); }  /* a tile: 11 x 6 cells like the project tiles, text in its top-left cell */
+h1 { width: calc(var(--tw) * var(--sp)); height: calc(2 * var(--sp)); background: #000; display: flex; align-items: flex-start; padding: calc(.51 * var(--sp)) 0 0 calc(var(--tw) * var(--sp) * .0625); font: 400 16px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #fff; margin-bottom: var(--sp); }  /* a tile: as wide as the project tiles, 2 cells high, text top left */
 .grid {
   margin-top: auto;
   display: grid; gap: var(--sp);
