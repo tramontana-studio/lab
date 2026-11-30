@@ -69,7 +69,11 @@ h1 { width: calc(var(--tw) * var(--sp) - 2 * var(--in)); height: calc(var(--hh, 
 .wx span { white-space: nowrap; display: inline-flex; align-items: center; gap: .5em; }
 .wx svg { width: 1.1em; height: 1.1em; transition: transform 1.2s cubic-bezier(.3,.7,.2,1); }
 
-@media (max-width: 720px) { h1 { align-items: flex-start; padding-top: calc((var(--hh, 2) * var(--sp) - 2 * var(--in) - 2.1 * var(--wfs, 13px)) / 3); } }   /* mobile: title top left, same top spacing as the first data row */
+@media (max-width: 720px) {   /* mobile: one gap g (the space above, between and below the data rows) is used for the left padding too, for title and data alike */
+  :root { --gp: calc((var(--hh, 2) * var(--sp) - 2 * var(--in) - 2.1 * var(--wfs, 13px)) / 3); }
+  h1 { align-items: flex-start; padding: var(--gp) 0 0 var(--gp); }
+  .wx.flow { padding-left: var(--gp); padding-right: 0; }
+}
 html { height: 100%; overscroll-behavior: none; }   /* no 100vh anywhere: on iOS Safari it is taller than the visible area and made the page scroll */
 html.fit, html.fit body { overflow: hidden; }   /* content fits the screen: no scrolling or rubber-banding (iOS Safari) */
 #field { position: fixed; top: 0; left: 0; width: 100%; height: 100%; display: block; pointer-events: none; z-index: 0; }
