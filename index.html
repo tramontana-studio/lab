@@ -14,6 +14,7 @@
     }
 @property --k { syntax: '<number>'; inherits: true; initial-value: 0; }
 :root {
+  --sp: 28px;           /* field cell size: tiles and gaps are whole cells */
   --fg: #f2f2f2;
   --sans: "Tramontana Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
   --mono: "Geist Mono", ui-monospace, Menlo, monospace;
@@ -24,19 +25,20 @@ html { background: #000; }
 body {
   min-height: 100vh; background: #000; color: #fff;
   font: 12px/1.4 var(--mono); letter-spacing: .03em;
-  padding: 24px;
+  padding: var(--sp);
   display: flex; flex-direction: column;
 }
-h1 { font: 400 16px/1.2 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #fff; margin-bottom: 28px; }
+h1 { font: 400 16px/1.2 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #fff; margin-bottom: var(--sp); }
 .grid {
   margin-top: auto;
-  display: grid; gap: 16px;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  display: grid; gap: var(--sp);
+  grid-template-columns: repeat(auto-fill, calc(11 * var(--sp)));
+  grid-auto-rows: calc(6 * var(--sp));
 }
 .tile {
   --g: linear-gradient(180deg, color-mix(in srgb, #d3f1ff calc(100% - var(--k) * 100%), #fff) 0%, color-mix(in srgb, #ddf2ff calc(100% - var(--k) * 100%), #fff) 10%, color-mix(in srgb, #e8f3fe calc(100% - var(--k) * 100%), #fff) 20%, color-mix(in srgb, #f3f3fe calc(100% - var(--k) * 100%), #fff) 30%, color-mix(in srgb, #f8edf6 calc(100% - var(--k) * 100%), #fff) 40%, color-mix(in srgb, #fce6ef calc(100% - var(--k) * 100%), #fff) 50%, color-mix(in srgb, #ffe0e1 calc(100% - var(--k) * 100%), #fff) 60%, color-mix(in srgb, #fed8c6 calc(100% - var(--k) * 100%), #fff) 70%, color-mix(in srgb, #fed2ab calc(100% - var(--k) * 100%), #fff) 80%, color-mix(in srgb, #febe94 calc(100% - var(--k) * 100%), #fff) 90%, color-mix(in srgb, #ff9d80 calc(100% - var(--k) * 100%), #fff) 100%);
   transition: --k .35s ease;
-  position: relative; display: block; aspect-ratio: 16 / 9;
+  position: relative; display: block;
   container-type: size; background: #000; text-decoration: none;
 }
 .tile::before {
@@ -77,12 +79,12 @@ h1, .grid { position: relative; z-index: 1; }
   function colorAt(f){ f=Math.max(0,Math.min(1,f))*(RGB.length-1); var i=Math.min(RGB.length-2,Math.floor(f)),u=f-i,a=RGB[i],b=RGB[i+1];
     return 'rgb('+Math.round(a[0]+(b[0]-a[0])*u)+','+Math.round(a[1]+(b[1]-a[1])*u)+','+Math.round(a[2]+(b[2]-a[2])*u)+')'; }
   var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var SP=28, W=0,H=0,dpr=1,cols=0,rows=0,ang,len,rowColor=[];
+  var SP=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sp'))||28, OY=0, W=0,H=0,dpr=1,cols=0,rows=0,ang,len,rowColor=[];
   var mx=-1e4,my=-1e4, sx=-1e4,sy=-1e4, inf=0, infT=0;   // raw / smoothed pointer, influence 0..1
   function resize(){
     dpr=Math.min(2,window.devicePixelRatio||1); W=innerWidth; H=innerHeight;
     cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
-    cols=Math.ceil(W/SP)+1; rows=Math.ceil(H/SP)+1;
+    OY=H%SP; cols=Math.ceil(W/SP)+1; rows=Math.ceil(H/SP)+2;   // cell edges line up with the page: left at 0, bottom edge at the viewport bottom
     ang=new Float32Array(cols*rows); len=new Float32Array(cols*rows);
       }
   addEventListener('resize',resize); resize();
@@ -107,7 +109,7 @@ h1, .grid { position: relative; z-index: 1; }
     var paths=[]; for(var b=0;b<NB;b++) paths[b]=null;
     var rot=1.1+.35*Math.sin(t*.9);           // the swirl breathes, so the field keeps flowing around the cursor
     for(var j=0;j<rows;j++){
-      var y=j*SP+SP/2;
+      var y=OY+(j-1)*SP+SP/2;
       for(var i=0;i<cols;i++){
         var x=i*SP+SP/2, k=j*cols+i;
         // resting flow: waves travelling across the page
