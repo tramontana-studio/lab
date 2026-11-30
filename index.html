@@ -103,7 +103,7 @@ h1, .grid { position: relative; z-index: 1; }
     var dt=Math.min(.05,(now-last)/1000); last=now; var t=reduce?0:(now-t0)/1000;
     // smooth the pointer and its influence (exponential easing)
     if(!seen){ if(mx>-9e3){ seen=true; sx=mx; sy=my; gx=mx; gy=my; } else { gx=W/2; gy=H/2; } }
-    else { var kp=1-Math.exp(-dt*7); sx+=(mx-sx)*kp; sy+=(my-sy)*kp; var kg=1-Math.exp(-dt*4); gx+=(sx-gx)*kg; gy+=(sy-gy)*kg; }
+    else { var kp=1-Math.exp(-dt*28); sx+=(mx-sx)*kp; sy+=(my-sy)*kp; var kg=1-Math.exp(-dt*14); gx+=(sx-gx)*kg; gy+=(sy-gy)*kg; }
     inf+=(infT-inf)*(1-Math.exp(-dt*3.2));
     var GR=Math.max(W,H)*.5, CR=Math.max(200,Math.min(320,Math.min(W,H)*.4));   // CR: reach of the cursor                  // radial gradient reaches the last colour at this distance
     ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H);
