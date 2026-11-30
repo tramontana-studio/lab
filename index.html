@@ -97,7 +97,11 @@ window.WIND = { kmh: null, gust: null, dir: null };
     if(calm){ el.textContent=text; return; }
     var n=text.length, th=[], t0=performance.now(), i;
     for(i=0;i<n;i++) th.push(i/n*.65+Math.random()*.35);
+    var last=-1;
     (function step(now){
+      var k=Math.floor((now-t0)/90);   // coarse steps: the letters change about 11 times a second
+      if(k===last && now-t0<ms){ requestAnimationFrame(step); return; }
+      last=k;
       var p=Math.min(1,(now-t0)/ms), s='';
       for(i=0;i<n;i++) s+=(p>=th[i]||text.charAt(i)===' ')?text.charAt(i):CH.charAt(Math.floor(Math.random()*CH.length));
       el.textContent=s;
