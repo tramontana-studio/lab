@@ -25,10 +25,10 @@ html { background: #000; }
 body {
   min-height: 100vh; background: #000; color: #fff;
   font: 12px/1.4 var(--mono); letter-spacing: .03em;
-  padding: var(--sp);
+  padding: var(--sp); padding-top: calc(var(--sp) + var(--oy, 0px));   /* --oy: the field's row offset, set from JS */
   display: flex; flex-direction: column;
 }
-h1 { font: 400 16px/1.2 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #fff; margin-bottom: var(--sp); }
+h1 { height: var(--sp); font: 400 16px/var(--sp) var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #fff; margin-bottom: var(--sp); }
 .grid {
   margin-top: auto;
   display: grid; gap: var(--sp);
@@ -84,7 +84,7 @@ h1, .grid { position: relative; z-index: 1; }
   function resize(){
     dpr=Math.min(2,window.devicePixelRatio||1); W=innerWidth; H=innerHeight;
     cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
-    OY=H%SP; cols=Math.ceil(W/SP)+1; rows=Math.ceil(H/SP)+2;   // cell edges line up with the page: left at 0, bottom edge at the viewport bottom
+    OY=H%SP; document.documentElement.style.setProperty('--oy',OY+'px'); cols=Math.ceil(W/SP)+1; rows=Math.ceil(H/SP)+2;   // cell edges line up with the page: left at 0, bottom edge at the viewport bottom
   }
   addEventListener('resize',resize); resize();
   function move(e){ mx=e.clientX; my=e.clientY; infT=1; }
