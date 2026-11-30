@@ -31,7 +31,6 @@ body {
 }
 h1 { width: calc(var(--tw) * var(--sp)); height: calc(2 * var(--sp)); background: #000; display: flex; align-items: flex-start; padding: calc(.51 * var(--sp)) 0 0 calc(var(--tw) * var(--sp) * .0625); font: 400 16px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #fff; margin-bottom: var(--sp); }  /* a tile: as wide as the project tiles, 2 cells high, text top left */
 .grid {
-  margin-top: auto;
   display: grid; gap: var(--sp);
   grid-template-columns: repeat(auto-fill, calc(var(--tw) * var(--sp)));
   grid-auto-rows: calc(var(--th) * var(--sp));
@@ -54,9 +53,6 @@ h1 { width: calc(var(--tw) * var(--sp)); height: calc(2 * var(--sp)); background
 
 #field { position: fixed; top: 0; left: 0; width: 100%; height: 100%; display: block; pointer-events: none; z-index: 0; }
 h1, .grid { position: relative; z-index: 1; }
-@media (max-width: 720px) {
-  .grid { margin-top: 0; }   /* phones: tiles follow the title from the top instead of sitting at the bottom */
-}
 </style>
 </head>
 <body>
