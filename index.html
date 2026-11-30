@@ -28,7 +28,7 @@ body {
   padding: var(--sp); padding-top: calc(var(--sp) + var(--oy, 0px));   /* --oy: the field's row offset, set from JS */
   display: flex; flex-direction: column;
 }
-h1 { width: calc(11 * var(--sp)); height: calc(3 * var(--sp)); background: #000; display: flex; align-items: flex-end; padding-left: calc(11 * var(--sp) * .0625); font: 400 16px/var(--sp) var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #fff; margin-bottom: var(--sp); }  /* a tile: 11 x 3 cells, text in its bottom cell */
+h1 { width: calc(11 * var(--sp)); height: calc(6 * var(--sp)); background: #000; display: flex; align-items: flex-start; padding-left: calc(11 * var(--sp) * .0625); font: 400 16px/var(--sp) var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #fff; margin-bottom: var(--sp); }  /* a tile: 11 x 6 cells like the project tiles, text in its top-left cell */
 .grid {
   margin-top: auto;
   display: grid; gap: var(--sp);
