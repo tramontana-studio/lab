@@ -74,7 +74,7 @@ h1 { width: calc(var(--tw) * var(--sp) - 2 * var(--in)); height: calc(var(--hh, 
 
 @media (max-width: 720px) {   /* mobile: one gap g (the space above, between and below the data rows) is used for the left padding too, for title and data alike */
   :root { --gp: calc((var(--hh, 2) * var(--sp) - 2 * var(--in) - 2.1 * var(--wfs, 13px)) / 3); }
-  h1 { align-items: flex-start; padding: var(--gp) 0 0 var(--gp); }
+  h1 { align-items: flex-start; padding: var(--gp) 0 0 var(--gp); font-size: calc(var(--wfs, 13px) * .82); }
   .wx.flow { padding-left: var(--gp); padding-right: 0; }
   .tile span { left: var(--gp); bottom: var(--gp); }
 }
