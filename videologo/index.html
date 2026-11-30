@@ -484,24 +484,30 @@
       ctx.letterSpacing = '0px';
       bounds.logo = { x: inkL, y: baseline - L.ink, w: L.maxW, h: L.ink };
       const n = LETTERS.length;
-      // Il logo occupa sempre tutta la larghezza del blocco: lo spazio extra (maxW − chiuso) si divide tra le lettere;
-      // il vento cambia solo come si distribuisce (uniforme con poco vento, ondeggiante con le raffiche)
-      const a = Math.min(1, L.amp / L.fullAmp);
-      const wts = [0];
-      for (let k = 1; k < n; k++) {
-        const phase = ((k - 1) / (n - 1)) * Math.PI * 2 * FREQ;
-        wts.push(1 + a * 3 * ((1 + Math.sin(t + phase)) / 2));
-      }
-      const total = wts.reduce((p, c) => p + c, 0);
-      const D = L.maxW - L.closedW;
-      let x = inkL + L.firstL, cum = 0;
+      let x = inkL + L.firstL, offset = 0;
       LETTERS.forEach((ch, i) => {
-        cum += wts[i];
-        const offset = D * (cum / total) + EXTRA_SPACES.slice(1, i + 1).reduce((p, c) => p + c, 0) * L.size * 0.25;
+        if (i > 0) {
+          const phase = ((i - 1) / (n - 1)) * Math.PI * 2 * FREQ;
+          offset += (i / (n - 1)) * L.amp * SPAN_GAIN * ((1 + Math.sin(t + phase)) / 2) + EXTRA_SPACES[i] * L.size * 0.25;
+        }
         ctx.fillText(ch, x + offset, baseline);
         x += L.adv[i];
       });
     }
+
+    // Fattore che porta il massimo allargamento reale dell'animazione (le onde non sono mai tutte al massimo insieme)
+    // a riempire tutta la larghezza del blocco con le raffiche massime
+    const SPAN_GAIN = (() => {
+      const n = LETTERS.length;
+      let peak = 0;
+      for (let k = 0; k < 2000; k++) {
+        const tt = (k / 2000) * Math.PI * 2;
+        let sum = 0;
+        for (let i = 1; i < n; i++) sum += (i / (n - 1)) * ((1 + Math.sin(tt + ((i - 1) / (n - 1)) * Math.PI * 2 * FREQ)) / 2);
+        peak = Math.max(peak, sum);
+      }
+      return 5 / peak; // maxW = chiuso + 5 × apertura massima
+    })();
 
     function weatherItems(v) {
       const kmh = v.speed === null ? '--KM/H' : Math.round(v.speed * 3.6) + 'KM/H';
