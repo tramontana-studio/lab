@@ -329,8 +329,15 @@ window.__boot = function boot(){
   }
   function smoothAll(pts){ const n=pts.length; pts.forEach((p,i)=>autoHandle(p,pts[(i-1+n)%n],pts[(i+1)%n])); return pts; }
   function defaultNodes(){
-    const cx=W/2, cy=H/2, r=Math.min(W,H)*0.42;
-    return smoothAll([[-1.1,-0.05],[-0.85,-0.55],[-0.35,-0.62],[0.15,-0.5],[0.6,-0.6],[1.05,-0.3],[1.1,0.15],[0.65,0.5],[-0.1,0.58],[-0.8,0.5]].map(p=>({x:cx+p[0]*r,y:cy+p[1]*r})));
+    const cx=W/2, cy=H/2, rx=Math.min(W,H)*0.46, ry=rx*0.7, k=0.5522847498;
+    // perfect ellipse: 4 nodes, bezier handles at kappa
+    const N=(x,y,ix,iy,ox,oy)=>({x:cx+x,y:cy+y,ix:cx+ix,iy:cy+iy,ox:cx+ox,oy:cy+oy,type:'smooth'});
+    return [
+      N(-rx,0,  -rx,k*ry,  -rx,-k*ry),
+      N(0,-ry,  -k*rx,-ry, k*rx,-ry),
+      N(rx,0,   rx,-k*ry,  rx,k*ry),
+      N(0,ry,   k*rx,ry,   -k*rx,ry)
+    ];
   }
   function pushHist(){ hist.push(JSON.stringify({nodes,W,H})); if(hist.length>80) hist.shift(); }
 
@@ -661,6 +668,7 @@ window.__boot = function boot(){
     const r=6/sc, hr=4/sc, px=1/sc;
     $('hitPath').setAttribute('stroke-width',18/sc);
     $('outlinePath').setAttribute('stroke-width',(S.showOutline?2:1)*px);
+    $('outlinePath').setAttribute('stroke-dasharray',(8*px)+' '+(6*px));
     $('board').setAttribute('stroke-width',px);
     let g='';
     guidesX.forEach(x=>{ g+='<line x1="'+x+'" y1="'+(-MARGIN)+'" x2="'+x+'" y2="'+(H+MARGIN)+'" stroke="#ff00ff" stroke-width="'+px+'" stroke-dasharray="'+px+' '+2*px+'"/>'; });
@@ -1024,7 +1032,7 @@ window.__boot = function boot(){
   function buildSVG(){
     let s='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'">\n';
     if(S.bg) s+='  <rect width="'+W+'" height="'+H+'" fill="'+S.bgColor+'"/>\n';
-    if(S.showOutline) s+='  <path id="shape" d="'+cmdsToD(shapeCmds())+'" fill="none" stroke="'+S.outlineColor+'" stroke-width="2"/>\n';
+    if(S.showOutline) s+='  <path id="shape" d="'+cmdsToD(shapeCmds())+'" fill="none" stroke="'+S.outlineColor+'" stroke-width="2" stroke-dasharray="8 6"/>\n';
     s+='  <g id="text" fill="'+S.textColor+'">\n';
     pathsOf(fit).forEach((c,i)=>{ s+='    <g id="line-'+(i+1)+'"><path d="'+cmdsToD(c)+'"/></g>\n'; });
     s+='  </g>\n</svg>\n'; return s;
@@ -1045,7 +1053,7 @@ window.__boot = function boot(){
   function buildPDF(){
     let cs='1 0 0 -1 0 '+H+' cm\n';
     if(S.bg) cs+=hexRgb(S.bgColor).map(f2).join(' ')+' rg\n0 0 '+W+' '+H+' re\nf\n';
-    if(S.showOutline){ cs+=hexRgb(S.outlineColor).map(f2).join(' ')+' RG\n2 w\n'+pdfOps(shapeCmds())+'S\n'; }
+    if(S.showOutline){ cs+=hexRgb(S.outlineColor).map(f2).join(' ')+' RG\n2 w\n[8 6] 0 d\n'+pdfOps(shapeCmds())+'S\n'; }
     cs+=hexRgb(S.textColor).map(f2).join(' ')+' rg\n';
     pathsOf(fit).forEach(c=>{ cs+=pdfOps(c)+'f\n'; });
     const objs=[
