@@ -189,7 +189,7 @@ window.WIND = { kmh: null, gust: null, dir: null };
     ws+=(tk-ws)*kw; wg+=(tg-wg)*kw; wux+=(Math.sin(ta)-wux)*kw; wuy+=(-Math.cos(ta)-wuy)*kw;
     var wm=Math.sqrt(wux*wux+wuy*wuy)||1, ux=wux/wm, uy=wuy/wm;
     if(!reduce) T+=dt*Math.max(.7,Math.min(3.8,.7+ws/12));
-    var gf=Math.max(1,Math.min(1.8,.9+wg/38));   // gust factor, never below 1 so even a calm day shows clearly
+    var gf=Math.max(1,Math.min(1.4,.9+wg/60));   // gust factor, never below 1 so even a calm day shows clearly
     // smooth the pointer and its influence (exponential easing)
     if(!seen){ if(mx>-9e3){ seen=true; sx=mx; sy=my; gx=mx; gy=my; } else { gx=W/2; gy=H/2; } }
     else { var kp=1-Math.exp(-dt*28); sx+=(mx-sx)*kp; sy+=(my-sy)*kp; var kg=1-Math.exp(-dt*14); gx+=(sx-gx)*kg; gy+=(sy-gy)*kg; }
@@ -208,7 +208,7 @@ window.WIND = { kmh: null, gust: null, dir: null };
         var ph=x*ux+y*uy, pp=-x*uy+y*ux;   // along / across the wind
         var w=.5+.28*Math.sin(ph*.0085-T*1.3+.9*Math.sin(pp*.007+T*.4))+.22*Math.cos(pp*.0065-T*.6+ph*.002);
         w=Math.max(0,Math.min(1,(w-.5)*1.5+.5)); w=w*w*(3-2*w);   // more contrast between swollen and small dots
-        var r=.55+2.1*gf*w;
+        var r=.6+.95*gf*w;
         // cursor: the closer a dot is to the pointer, the smaller it gets, down to 30% of its size, never invisible
         var s=0; if(inf>.002){ var dx=x-sx, dy=y-sy, q=Math.sqrt(dx*dx+dy*dy)/CR; if(q<1){ q=q*q*(3-2*q); s=inf*(1-q); } }
         // each dot remembers how shrunk it was and recovers slowly, so the pointer leaves a fading track
