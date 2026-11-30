@@ -14,6 +14,7 @@
     }
 @property --k { syntax: '<number>'; inherits: true; initial-value: 0; }
 :root {
+  --tw: 11; --th: 6;     /* tile size in cells (phones: adjusted from JS so margins are equal) */
   --sp: 28px;           /* field cell size: tiles and gaps are whole cells */
   --fg: #f2f2f2;
   --sans: "Tramontana Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
@@ -28,12 +29,12 @@ body {
   padding: var(--sp); padding-top: calc(var(--sp) + var(--oy, 0px));   /* --oy: the field's row offset, set from JS */
   display: flex; flex-direction: column;
 }
-h1 { width: calc(11 * var(--sp)); height: calc(6 * var(--sp)); background: #000; display: flex; align-items: flex-start; padding: calc(6 * var(--sp) * .085) 0 0 calc(11 * var(--sp) * .0625); font: 400 16px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #fff; margin-bottom: var(--sp); }  /* a tile: 11 x 6 cells like the project tiles, text in its top-left cell */
+h1 { width: calc(var(--tw) * var(--sp)); height: calc(var(--th) * var(--sp)); background: #000; display: flex; align-items: flex-start; padding: calc(var(--th) * var(--sp) * .085) 0 0 calc(var(--tw) * var(--sp) * .0625); font: 400 16px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #fff; margin-bottom: var(--sp); }  /* a tile: 11 x 6 cells like the project tiles, text in its top-left cell */
 .grid {
   margin-top: auto;
   display: grid; gap: var(--sp);
-  grid-template-columns: repeat(auto-fill, calc(11 * var(--sp)));
-  grid-auto-rows: calc(6 * var(--sp));
+  grid-template-columns: repeat(auto-fill, calc(var(--tw) * var(--sp)));
+  grid-auto-rows: calc(var(--th) * var(--sp));
 }
 .tile {
   --g: linear-gradient(180deg, color-mix(in srgb, #d2f0fe calc(100% - var(--k) * 100%), #fff) 0%, color-mix(in srgb, #dcf1fe calc(100% - var(--k) * 100%), #fff) 10%, color-mix(in srgb, #e6f3fe calc(100% - var(--k) * 100%), #fff) 20%, color-mix(in srgb, #f1f4fe calc(100% - var(--k) * 100%), #fff) 30%, color-mix(in srgb, #f6eff8 calc(100% - var(--k) * 100%), #fff) 40%, color-mix(in srgb, #fae8f1 calc(100% - var(--k) * 100%), #fff) 50%, color-mix(in srgb, #fee2ea calc(100% - var(--k) * 100%), #fff) 60%, color-mix(in srgb, #fedcd5 calc(100% - var(--k) * 100%), #fff) 70%, color-mix(in srgb, #fed6bd calc(100% - var(--k) * 100%), #fff) 80%, color-mix(in srgb, #fed0a5 calc(100% - var(--k) * 100%), #fff) 90%, color-mix(in srgb, #feb890 calc(100% - var(--k) * 100%), #fff) 100%);
@@ -81,10 +82,11 @@ h1, .grid { position: relative; z-index: 1; }
   function resize(){
     var de=document.documentElement;
     mobile=matchMedia('(max-width: 720px)').matches;
-    // phones: shrink the cell so 11 cells + a cell of margin on each side fit the screen
-    SP=mobile?Math.max(20,Math.min(28,Math.floor(innerWidth/13))):28;
-    de.style.setProperty('--sp',SP+'px'); de.style.setProperty('--oy','0px');
-    dpr=Math.min(2,window.devicePixelRatio||1); W=innerWidth;
+    // phones: the page is a whole number of cells wide, so left and right margins are equal (one cell each) and the tile fills the rest
+    var vw=de.clientWidth, tw=11, th=6;
+    if(mobile){ var N=Math.max(10,Math.round(vw/28)); SP=vw/N; tw=N-2; th=Math.max(4,Math.round(tw*6/11)); } else SP=28;
+    de.style.setProperty('--sp',SP+'px'); de.style.setProperty('--tw',tw); de.style.setProperty('--th',th); de.style.setProperty('--oy','0px');
+    dpr=Math.min(2,window.devicePixelRatio||1); W=mobile?vw:innerWidth;
     // phones scroll: the field then covers the whole page and is anchored at the top; otherwise it is fixed and anchored at the bottom
     cv.style.position=mobile?'absolute':'fixed'; cv.style.height='0px';
     H=mobile?Math.max(innerHeight,de.scrollHeight):innerHeight;
