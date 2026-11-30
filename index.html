@@ -76,6 +76,7 @@ h1, .grid { position: relative; z-index: 1; }
   var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
   var SP=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sp'))||28, OY=0, W=0,H=0,dpr=1,cols=0,rows=0;
   var mx=-1e4,my=-1e4, sx=-1e4,sy=-1e4, inf=0, infT=0;   // raw / smoothed pointer, influence 0..1
+  var imp=null;   // per-dot memory of the cursor's shrinking (the track)
   var mobile=false;
   function resize(){
     var de=document.documentElement;
@@ -105,6 +106,7 @@ h1, .grid { position: relative; z-index: 1; }
     if(!seen){ if(mx>-9e3){ seen=true; sx=mx; sy=my; gx=mx; gy=my; } else { gx=W/2; gy=H/2; } }
     else { var kp=1-Math.exp(-dt*28); sx+=(mx-sx)*kp; sy+=(my-sy)*kp; var kg=1-Math.exp(-dt*14); gx+=(sx-gx)*kg; gy+=(sy-gy)*kg; }
     inf+=(infT-inf)*(1-Math.exp(-dt*3.2));
+    var dec=Math.exp(-dt*1.1); if(!imp||imp.length!==cols*rows) imp=new Float32Array(cols*rows);
     var GR=Math.max(W,H)*.5, CR=Math.max(200,Math.min(320,Math.min(W,H)*.4));   // CR: reach of the cursor                  // radial gradient reaches the last colour at this distance
     ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H);
     ctx.globalAlpha=.9;
@@ -116,8 +118,10 @@ h1, .grid { position: relative; z-index: 1; }
         // flow: two waves travelling across the grid make the dots swell and shrink
         var w=.5+.25*Math.sin(x*.0075+y*.0035-t*1.3)+.25*Math.cos(y*.0068-x*.0021+t*.9);
         var r=.9+1.1*w;
-        // cursor: the closer a dot is to the pointer, the smaller it gets, down to 30% of its size at the pointer, never invisible
-        if(inf>.002){ var dx=x-sx, dy=y-sy, q=Math.sqrt(dx*dx+dy*dy)/CR; if(q<1){ q=q*q*(3-2*q); r*=1-inf*(1-q)*.7; } }
+        // cursor: the closer a dot is to the pointer, the smaller it gets, down to 30% of its size, never invisible
+        var s=0; if(inf>.002){ var dx=x-sx, dy=y-sy, q=Math.sqrt(dx*dx+dy*dy)/CR; if(q<1){ q=q*q*(3-2*q); s=inf*(1-q); } }
+        // each dot remembers how shrunk it was and recovers slowly, so the pointer leaves a fading track
+        var k=j*cols+i; imp[k]=Math.max(imp[k]*dec,s); r*=1-imp[k]*.7;
         // radial gradient centred on the (eased) cursor: first colour at the pointer
         var gd=Math.sqrt((x-gx)*(x-gx)+(y-gy)*(y-gy))/GR, bi=Math.min(NB-1,Math.round((1-Math.min(1,gd))*(NB-1)));
         var p=paths[bi]||(paths[bi]=new Path2D()); p.moveTo(x+r,y); p.arc(x,y,r,0,6.2832);
