@@ -9,7 +9,7 @@ Open `index.html` in Chrome. No build step, no install.
 - **Video**: load any video (drag and drop or button). It is cropped to 9:16 from the centre. Brightness and contrast can be adjusted.
 - **Logo**: the letters of "tramontana" spread and close with the wind, using the same logic as the wordmark on the website. Gusts set how far they open, wind speed sets how fast they move.
 - **Weather line**: date (dd.mm.yyyy), time (CET/CEST), temperature, a wind arrow and the wind speed. It is exactly as wide as the logo container and sits below it. Logo and weather line are centred as one block.
-- **Block size**: the logo + weather block has one fixed size and position: centred, 1024 px wide on the 1080 px frame (the earlier 853 px + 20%). Its width is computed from the widest possible letter spread, not from the current gusts, so changing the wind data never resizes it. It cannot be moved or resized.
+- **Block size**: the logo + weather block has one fixed size and position: centred, 922 px wide on the 1080 px frame (the earlier 853 px + 20%). Its width is computed from the widest possible letter spread, not from the current gusts, so changing the wind data never resizes it. It cannot be moved or resized.
 - **Coordinates**: locked at the bottom (164 px from the bottom edge), left-aligned with the block and set in the same font and size as the weather data. They cannot be moved.
 - **Coordinate field**: read from the video metadata when present (iPhone/QuickTime location, or ©xyz from Android, GoPro, DJI) and shown in an editable field. Accepts `45.46, 9.19`, `45.46° N, 9.19° E`, decimal commas. The coordinates text on the video and the Open-Meteo weather lookup both use it. Without GPS in the video, the default is 38.0171° N, 12.5074° E.
 - **Data**:
