@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>text wrap</title>
+<title>text warp/wrap</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&display=swap" rel="stylesheet">
 <style>
@@ -116,7 +116,7 @@ button.done { border-color: var(--done); color: var(--done); }
 
 <a class="back" href="../" aria-label="Torna a tramontana lab"><svg width="48" height="48" viewBox="0 0 90 90" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="45.0037" cy="45" r="43.5" stroke-width="3" stroke="currentColor"/><path d="M61.5028 45L28.6425 45M42.4068 60.75L28.5028 45L42.4068 29.25" stroke-width="3" stroke="currentColor"/></svg></a>
 <aside class="panel" id="panel">
-  <div class="group" style="gap:6px"><span class="label">tramontana</span><h1 class="brand">text wrap</h1></div>
+  <div class="group" style="gap:6px"><span class="label">tramontana</span><h1 class="brand">text warp/wrap</h1></div>
   <p class="status error" id="banner" hidden style="min-height:0"></p>
 
   <div class="group">
@@ -1094,8 +1094,8 @@ window.__boot = function boot(){
     try{ await dl.save({filename:name,data}); say('Salvato '+name+'.'); return true; }
     catch(e){ say(e&&e.code==='declined'?'Salvataggio annullato.':'Impossibile salvare: '+((e&&(e.message||e.code))||'errore'),true); return false; }
   }
-  $('btnSvg').onclick=()=>runExport('btnSvg','Salvataggio…','Fatto · scarica di nuovo',()=>saveFile('text-wrap.svg',buildSVG()));
-  $('btnPdf').onclick=()=>runExport('btnPdf','Salvataggio…','Fatto · scarica di nuovo',()=>saveFile('text-wrap.pdf',buildPDF()));
+  $('btnSvg').onclick=()=>runExport('btnSvg','Salvataggio…','Fatto · scarica di nuovo',()=>saveFile('text-warp-wrap.svg',buildSVG()));
+  $('btnPdf').onclick=()=>runExport('btnPdf','Salvataggio…','Fatto · scarica di nuovo',()=>saveFile('text-warp-wrap.pdf',buildPDF()));
   $('btnCopy').onclick=()=>runExport('btnCopy','Copia in corso…','Copiato · copia di nuovo',async()=>{
     try{ await navigator.clipboard.writeText(buildSVG()); say('Codice SVG copiato.'); return true; }
     catch(e){ say('Copia bloccata dal browser.',true); return false; }

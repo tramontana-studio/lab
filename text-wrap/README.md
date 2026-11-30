@@ -1,4 +1,4 @@
-# text wrap
+# text warp/wrap
 
 A single-page tool that fits text into a vector shape and exports it as vector outlines (SVG or PDF).
 
