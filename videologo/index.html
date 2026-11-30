@@ -66,6 +66,8 @@
     .brand { font: 400 26px/1 var(--sans); letter-spacing: .01em; font-kerning: normal; }
     .group { display: flex; flex-direction: column; gap: 8px; }
     .sub { display: flex; flex-direction: column; gap: 8px; }
+    .back { color: var(--muted); text-transform: uppercase; font-size: 10px; letter-spacing: .08em; text-decoration: none; transition: color .2s; }
+    .back:hover, .back:focus-visible { color: var(--fg); }
     .label { color: var(--muted); text-transform: uppercase; font-size: 10px; letter-spacing: .08em; }
     .hint { color: var(--muted); }
     .hint.error { color: var(--rec); }
@@ -143,7 +145,7 @@
   </div>
 
   <aside class="panel">
-    <h1 class="brand">video generator</h1>
+    <div class="group" style="gap:6px"><a class="back" href="../">← tramontana lab</a><h1 class="brand">video generator</h1></div>
 
     <div class="group">
       <span class="label">Video</span>
