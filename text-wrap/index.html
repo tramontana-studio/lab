@@ -668,7 +668,7 @@ window.__boot = function boot(){
     const r=6/sc, hr=4/sc, px=1/sc;
     $('hitPath').setAttribute('stroke-width',18/sc);
     $('outlinePath').setAttribute('stroke-width',(S.showOutline?2:1)*px);
-    $('outlinePath').setAttribute('stroke-dasharray',(8*px)+' '+(6*px));
+    $('outlinePath').setAttribute('stroke-dasharray',(4*px)+' '+(4*px));
     $('board').setAttribute('stroke-width',px);
     let g='';
     guidesX.forEach(x=>{ g+='<line x1="'+x+'" y1="'+(-MARGIN)+'" x2="'+x+'" y2="'+(H+MARGIN)+'" stroke="#ff00ff" stroke-width="'+px+'" stroke-dasharray="'+px+' '+2*px+'"/>'; });
@@ -1032,7 +1032,7 @@ window.__boot = function boot(){
   function buildSVG(){
     let s='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'">\n';
     if(S.bg) s+='  <rect width="'+W+'" height="'+H+'" fill="'+S.bgColor+'"/>\n';
-    if(S.showOutline) s+='  <path id="shape" d="'+cmdsToD(shapeCmds())+'" fill="none" stroke="'+S.outlineColor+'" stroke-width="2" stroke-dasharray="8 6"/>\n';
+    if(S.showOutline) s+='  <path id="shape" d="'+cmdsToD(shapeCmds())+'" fill="none" stroke="'+S.outlineColor+'" stroke-width="2" stroke-dasharray="4 4"/>\n';
     s+='  <g id="text" fill="'+S.textColor+'">\n';
     pathsOf(fit).forEach((c,i)=>{ s+='    <g id="line-'+(i+1)+'"><path d="'+cmdsToD(c)+'"/></g>\n'; });
     s+='  </g>\n</svg>\n'; return s;
@@ -1053,7 +1053,7 @@ window.__boot = function boot(){
   function buildPDF(){
     let cs='1 0 0 -1 0 '+H+' cm\n';
     if(S.bg) cs+=hexRgb(S.bgColor).map(f2).join(' ')+' rg\n0 0 '+W+' '+H+' re\nf\n';
-    if(S.showOutline){ cs+=hexRgb(S.outlineColor).map(f2).join(' ')+' RG\n2 w\n[8 6] 0 d\n'+pdfOps(shapeCmds())+'S\n'; }
+    if(S.showOutline){ cs+=hexRgb(S.outlineColor).map(f2).join(' ')+' RG\n2 w\n[4 4] 0 d\n'+pdfOps(shapeCmds())+'S\n'; }
     cs+=hexRgb(S.textColor).map(f2).join(' ')+' rg\n';
     pathsOf(fit).forEach(c=>{ cs+=pdfOps(c)+'f\n'; });
     const objs=[
