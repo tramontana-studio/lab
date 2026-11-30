@@ -48,9 +48,7 @@
       background: #000;
       flex-shrink: 0;
     }
-    .stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
-    .stage canvas.can-move { cursor: move; }
-    .stage canvas.can-resize { cursor: nwse-resize; }
+    .stage canvas { display: block; width: 100%; height: 100%; }
     .stage.dragging { outline: 2px dashed var(--fg); outline-offset: 6px; }
 
     .drop-hint {
@@ -162,16 +160,6 @@
     </div>
 
     <div class="group">
-      <span class="label">Logo e meteo</span>
-      <p class="hint">Logo e meteo sono un unico blocco: trascinalo sull'anteprima per spostarlo, usa il quadrato nell'angolo o il cursore per ingrandirlo. Le guide magenta lo allineano.</p>
-      <div class="control">
-        <label class="slider" for="logoSize"><span>Dimensione</span><output id="logoSizeValue">180%</output></label>
-        <input type="range" id="logoSize" min="50" max="600" step="1" value="180">
-      </div>
-      <button type="button" id="resetLayout">Reimposta posizioni</button>
-    </div>
-
-    <div class="group">
       <span class="label">Coordinate</span>
       <label class="field"><span>Latitudine, longitudine</span>
         <input type="text" id="coordInput" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="38.0171, 12.5074">
@@ -246,7 +234,6 @@
     const W = 1080, H = 1920;
     const LOGO_BASE = 34;      // corpo del logo al 100%
     const WEATHER_BASE = 17;   // corpo della riga meteo al 100%
-    const SNAP = 12;           // distanza di aggancio delle guide
     const WHITE = '#ffffff';
     const SANS = '"Tramontana Sans", "Helvetica Neue", Helvetica, Arial, sans-serif';
     const MONO = '"Geist Mono", ui-monospace, Menlo, monospace';
@@ -254,28 +241,12 @@
     const $ = (id) => document.getElementById(id);
     let recording = false;
 
-    // ---------- Posizione e dimensione dei due elementi ----------
-    // cx, cy = centro dell'elemento; scale = dimensione; linked = meteo agganciato al logo
-    const LIMITS = { logo: [0.5, 6], weather: [0.5, 3] };
-    const LAYOUT_KEY = 'tramontana-frame-layout-v2';
-    const layoutDefaults = () => ({
-      logo: { cx: W / 2, cy: H / 2, scale: 1.8 },
+    // ---------- Posizione e dimensione del blocco logo + meteo: fisse ----------
+    // Centrato nel fotogramma; larghezza = 120% del blocco precedente (scala 1,8 × 1,2)
+    const items = {
+      logo: { cx: W / 2, cy: H / 2, scale: 2.16 },
       weather: { cx: W / 2, cy: H / 2 + 90, scale: 1, linked: true },
-    });
-    const items = (() => {
-      try {
-        const s = JSON.parse(localStorage.getItem(LAYOUT_KEY));
-        const ok = (o) => o && [o.cx, o.cy, o.scale].every(Number.isFinite);
-        if (s && ok(s.logo) && ok(s.weather)) {
-          s.weather.linked = true; // logo e meteo si muovono sempre insieme
-          return s;
-        }
-      } catch (_) {}
-      return layoutDefaults();
-    })();
-    function saveLayout() {
-      try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(items)); } catch (_) {}
-    }
+    };
     const bounds = { logo: null, weather: null, coords: null }; // ingombri dell'ultimo fotogramma
     const effWeather = { cx: W / 2, cy: H / 2, scale: 1 }; // meteo come disegnato davvero
 
@@ -621,13 +592,9 @@
     // Coordinate in basso, a altezza e corpo fissi; in orizzontale alla posizione predefinita del blocco, indipendenti da esso.
     const fmtCoords = (lat, lon) => `${Math.abs(lat).toFixed(4)}° ${lat < 0 ? 'S' : 'N'}, ${Math.abs(lon).toFixed(4)}° ${lon < 0 ? 'W' : 'E'}`;
     const COORDS_BOTTOM = 164; // px dal bordo inferiore
-    // Posizione fissa: bordo sinistro del blocco nella posizione predefinita (scala 180%, centrato)
+    // Posizione fissa: bordo sinistro del blocco, che è fermo e centrato
     function defaultCoordsLeft(v) {
-      const keep = items.logo.scale;
-      items.logo.scale = 1.8;
-      const maxW = logoMetrics(v).maxW;
-      items.logo.scale = keep;
-      return W / 2 - maxW / 2;
+      return W / 2 - logoMetrics(v).maxW / 2;
     }
     function drawCoords(fs, v) {
       const baseLeft = defaultCoordsLeft(v); // prima del carattere: logoMetrics cambia ctx.font
@@ -640,48 +607,6 @@
       const left = clamp(baseLeft, 0, W - w);
       ctx.fillText(coordsText, left + m.actualBoundingBoxLeft, top + m.actualBoundingBoxAscent);
       bounds.coords = { x: left, y: top, w, h };
-    }
-
-    // Cornice, maniglia e guide: solo in anteprima, mai durante la registrazione
-    const PAD = 0, HANDLE = 24, GRAB = 24; // cornice aderente; area di presa più larga
-    let hovered = null, editing = null;
-    const guides = { x: [], y: [] }; // linee di allineamento attive, in px del canvas
-    function frameRect(b) {
-      return { x: b.x - PAD, y: b.y - PAD, w: b.w + PAD * 2, h: b.h + PAD * 2 };
-    }
-    function drawEditFrame() {
-      if (recording) return;
-      ctx.save();
-      ctx.letterSpacing = '0px';
-      if (editing?.mode === 'move' && (guides.x.length || guides.y.length)) {
-        // 1 px sullo schermo, qualunque sia la scala dell'anteprima
-        const px = W / (canvas.clientWidth || W);
-        ctx.strokeStyle = '#ff00ff';
-        ctx.lineWidth = px;
-        ctx.setLineDash([px, px * 2]);
-        ctx.beginPath();
-        for (const x of guides.x) { const s = Math.round(x / px) * px + px / 2; ctx.moveTo(s, 0); ctx.lineTo(s, H); }
-        for (const y of guides.y) { const s = Math.round(y / px) * px + px / 2; ctx.moveTo(0, s); ctx.lineTo(W, s); }
-        ctx.stroke();
-        ctx.setLineDash([]);
-      }
-      const key = editing?.key || hovered;
-      const box = key && boxOf(key);
-      if (box) {
-        const { x, y, w, h } = frameRect(box);
-        ctx.lineWidth = 2;
-        ctx.setLineDash([10, 8]);
-        ctx.strokeStyle = 'rgba(0,0,0,.5)';
-        ctx.strokeRect(x + 1, y + 1, w, h);
-        ctx.strokeStyle = '#fff';
-        ctx.strokeRect(x, y, w, h);
-        ctx.setLineDash([]);
-        ctx.fillStyle = '#fff';
-        ctx.strokeStyle = '#000';
-        ctx.fillRect(x + w - HANDLE / 2, y + h - HANDLE / 2, HANDLE, HANDLE);
-        ctx.strokeRect(x + w - HANDLE / 2, y + h - HANDLE / 2, HANDLE, HANDLE);
-      }
-      ctx.restore();
     }
 
     let lastTime = 0;
@@ -702,7 +627,6 @@
       ctx.fillStyle = WHITE;
       ctx.textBaseline = 'alphabetic';
       drawOverlay(v);
-      drawEditFrame();
       const speed = map(v.speed, SETTINGS.speedMin, SETTINGS.speedMax);
       if (!freezeT) t += speed * 0.03 * (dt / (1000 / 60));
       requestAnimationFrame(frame);
@@ -987,126 +911,6 @@
     contrastInput.addEventListener('input', () => { adjust.contrast = +contrastInput.value; syncAdjustUi(); });
     resetVideoBtn.addEventListener('click', () => { adjust.brightness = 100; adjust.contrast = 100; syncAdjustUi(); });
 
-    // ---------- Spostare e ridimensionare il blocco logo + meteo ----------
-    const logoSizeInput = $('logoSize'), logoSizeOut = $('logoSizeValue');
-    const resetLayoutBtn = $('resetLayout');
-
-    function syncSizeUi() {
-      logoSizeInput.value = Math.round(items.logo.scale * 100);
-      logoSizeOut.textContent = Math.round(items.logo.scale * 100) + '%';
-    }
-    syncSizeUi();
-
-    const union = (a, b) => {
-      const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
-      return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
-    };
-    // L'unico elemento trascinabile è il blocco: logo e riga meteo insieme
-    const boxOf = (key) => (key === 'logo' && bounds.logo && bounds.weather ? union(bounds.logo, bounds.weather) : null);
-
-    function toCanvas(e) {
-      const r = canvas.getBoundingClientRect();
-      return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height };
-    }
-
-    function hitTest(p) {
-      const box = boxOf('logo');
-      if (!box) return null;
-      const { x, y, w, h } = frameRect(box);
-      const grab = HANDLE * 1.5; // area di presa più larga del quadrato, comoda col dito
-      if (Math.abs(p.x - (x + w)) < grab && Math.abs(p.y - (y + h)) < grab) return { key: 'logo', mode: 'resize' };
-      if (p.x > x - GRAB && p.x < x + w + GRAB && p.y > y - GRAB && p.y < y + h + GRAB) return { key: 'logo', mode: 'move' };
-      return null;
-    }
-
-    // ---------- Guide intelligenti ----------
-    // Allineamento a centro e bordi del fotogramma e all'altezza delle coordinate
-    function snapTargets() {
-      const xs = [0, W / 2, W], ys = [0, H / 2, H];
-      const o = bounds.coords;
-      if (o) ys.push(o.y, o.y + o.h / 2, o.y + o.h); // in orizzontale le coordinate seguono il blocco
-      return { xs, ys };
-    }
-    function snapAxis(anchors, lines) {
-      let best = null;
-      for (const a of anchors) for (const l of lines) {
-        const d = l - a;
-        if (Math.abs(d) < SNAP && (best === null || Math.abs(d) < Math.abs(best))) best = d;
-      }
-      const d = best ?? 0;
-      const hit = best === null ? [] : [...new Set(lines.filter((l) => anchors.some((a) => Math.abs(a + d - l) < 0.5)))];
-      return { d, hit };
-    }
-    function smartSnap(box, targets) {
-      const sx = snapAxis([box.x, box.x + box.w / 2, box.x + box.w], targets.xs);
-      const sy = snapAxis([box.y, box.y + box.h / 2, box.y + box.h], targets.ys);
-      return { dx: sx.d, dy: sy.d, gx: sx.hit, gy: sy.hit };
-    }
-
-    canvas.addEventListener('pointermove', (e) => {
-      const p = toCanvas(e);
-      if (!editing) {
-        const hit = recording ? null : hitTest(p);
-        hovered = hit?.key || null;
-        canvas.classList.toggle('can-move', hit?.mode === 'move');
-        canvas.classList.toggle('can-resize', hit?.mode === 'resize');
-        return;
-      }
-      const it = items[editing.key], start = editing.startItem;
-      if (editing.mode === 'move') {
-        let dx = p.x - editing.start.x, dy = p.y - editing.start.y;
-        const b = editing.startBox;
-        const s = smartSnap({ x: b.x + dx, y: b.y + dy, w: b.w, h: b.h }, editing.targets);
-        dx += s.dx; dy += s.dy;
-        guides.x = s.gx; guides.y = s.gy;
-        it.cx = clamp(start.cx + dx, 0, W);
-        it.cy = clamp(start.cy + dy, 0, H);
-      } else {
-        // La dimensione segue la distanza dal centro dell'elemento
-        const startDist = Math.max(10, Math.abs(editing.start.x - start.cx));
-        const dist = Math.max(10, Math.abs(p.x - start.cx));
-        const [min, max] = LIMITS[editing.key];
-        it.scale = clamp(start.scale * dist / startDist, min, max);
-        syncSizeUi();
-      }
-    });
-
-    canvas.addEventListener('pointerdown', (e) => {
-      if (recording) return;
-      const p = toCanvas(e);
-      const hit = hitTest(p);
-      if (!hit) return;
-      editing = { ...hit, start: p, startItem: { ...items.logo }, startBox: boxOf('logo'), targets: snapTargets() };
-      canvas.setPointerCapture(e.pointerId);
-      e.preventDefault();
-    });
-
-    const endEdit = () => {
-      if (!editing) return;
-      editing = null;
-      guides.x = []; guides.y = [];
-      saveLayout();
-    };
-    canvas.addEventListener('pointerup', endEdit);
-    canvas.addEventListener('pointercancel', endEdit);
-    canvas.addEventListener('pointerleave', () => { if (!editing) hovered = null; });
-
-    logoSizeInput.addEventListener('input', () => {
-      items.logo.scale = clamp(logoSizeInput.value / 100, ...LIMITS.logo);
-      logoSizeOut.textContent = Math.round(items.logo.scale * 100) + '%';
-      hovered = 'logo';
-      saveLayout();
-    });
-    logoSizeInput.addEventListener('change', () => { hovered = null; });
-
-    resetLayoutBtn.addEventListener('click', () => {
-      const d = layoutDefaults();
-      items.logo = d.logo;
-      items.weather = d.weather;
-      syncSizeUi();
-      saveLayout();
-    });
-
     // ---------- Fonte dei dati: live o data e ora a scelta ----------
     const modeBtns = document.querySelectorAll('[data-mode]');
     const mInputs = {
@@ -1177,7 +981,7 @@
 
     // ---------- Registrazione ed export ----------
     let audioCtx = null, audioDest = null;
-    const lockable = () => [fileInput, playPause, resetLayoutBtn, logoSizeInput,
+    const lockable = () => [fileInput, playPause,
       brightnessInput, contrastInput, resetVideoBtn];
 
     function pickMime() {
@@ -1293,9 +1097,6 @@
       if (audioCtx) await Promise.race([audioCtx.resume(), new Promise((r) => setTimeout(r, 1000))]);
 
       recording = true;
-      hovered = null;
-      editing = null;
-      canvas.classList.remove('can-move', 'can-resize');
       recordBtn.classList.remove('done');
       recordBtn.classList.add('recording');
       recordBtn.textContent = 'Registrazione…';
