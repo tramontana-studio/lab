@@ -253,7 +253,22 @@ html.mouse-nav { overflow: hidden; }
     var busy = now < settleUntil, pos = spots.map( where );
     function fadeOf( s ) { return s.gone ? Math.max( 0, 1 - ( now - s.gone ) / FADE_MS ) : 1; }
 
-    // Lines: each spot to the one before it, drawing itself in from the older spot.
+    // Halos first, then the lines on top of them, then the dots.
+    var dots = [];
+    for ( var j = 0; j < spots.length; j++ ) {
+      var s = spots[ j ], p = pos[ j ];
+      if ( s.live || s.gone ) busy = true;
+      if ( ! p || p.y < -140 || p.y > vh + 140 || p.x < -140 || p.x > vw + 140 ) continue;
+      var ms = s.live ? now - s.start : s.ms;
+      var g = Math.sqrt( Math.min( 1, Math.max( 0, ( ms - MOUSE_MS ) / ( FULL_MS - MOUSE_MS ) ) ) );
+      var appear = ease( Math.min( 1, ( now - s.born ) / 400 ) ), f = fadeOf( s );
+      var R = ( HALO + HALO_GROW * g * g ) * ( 0.6 + 0.4 * appear );   // starts small, grows steadily
+      ctx.globalAlpha = ( 0.6 + 0.4 * g ) * appear * f;
+      halo( p.x, p.y, R, g * g );   // colours arrive linearly in time: red first, light blue at the end
+      dots.push( { x: p.x, y: p.y, r: DOT * appear, f: f } );
+    }
+
+    // Lines: each spot to the one before it, drawing itself in from the older spot. Always above the halos.
     ctx.strokeStyle = LINE_COLOR;
     ctx.lineWidth = 1;
     ctx.lineCap = 'round';
@@ -270,23 +285,13 @@ html.mouse-nav { overflow: hidden; }
       ctx.stroke();
     }
 
-    // Halos, then dots.
-    for ( var j = 0; j < spots.length; j++ ) {
-      var s = spots[ j ], p = pos[ j ];
-      if ( s.live || s.gone ) busy = true;
-      if ( ! p || p.y < -80 || p.y > vh + 80 ) continue;
-      var ms = s.live ? now - s.start : s.ms;
-      var g = Math.sqrt( Math.min( 1, Math.max( 0, ( ms - MOUSE_MS ) / ( FULL_MS - MOUSE_MS ) ) ) );
-      var appear = ease( Math.min( 1, ( now - s.born ) / 400 ) ), f = fadeOf( s );
-      var R = ( HALO + HALO_GROW * g * g ) * ( 0.6 + 0.4 * appear );   // starts small, grows steadily
-      ctx.globalAlpha = ( 0.6 + 0.4 * g ) * appear * f;
-      halo( p.x, p.y, R, g * g );   // colours arrive linearly in time: red first, light blue at the end
-      ctx.globalAlpha = f;
-      ctx.fillStyle = DOT_COLOR;
+    ctx.fillStyle = DOT_COLOR;
+    dots.forEach( function ( d ) {
+      ctx.globalAlpha = d.f;
       ctx.beginPath();
-      ctx.arc( p.x, p.y, DOT * appear, 0, Math.PI * 2 );
+      ctx.arc( d.x, d.y, d.r, 0, Math.PI * 2 );
       ctx.fill();
-    }
+    } );
     if ( busy ) raf = requestAnimationFrame( frame );
   }
 
