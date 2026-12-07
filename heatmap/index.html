@@ -34,13 +34,14 @@ body { font: 400 16px/1.2 var(--sans); }
 
 /* the words: scattered at random over a tall page, so there is something to dwell on */
 .field { position: relative; width: 100%; height: 600vh; overflow: hidden; }
-.field span { position: absolute; white-space: nowrap; letter-spacing: .01em; }
+.field span { position: absolute; white-space: nowrap; letter-spacing: .01em; will-change: transform; }
 
-/* live heat effect: one viewport canvas, white strokes with difference blend (dark on the white page) */
+/* live heat effect: one viewport canvas over the words. Multiply blend: the coloured halo tints the page
+   and the words stay readable through it; the dot and the line are black. */
 .heat {
   position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 80;
   pointer-events: none;
-  mix-blend-mode: difference;
+  mix-blend-mode: multiply;
 }
 
 /* "Delete heatmap": small pill fixed bottom right, shown once there is a spot */
@@ -79,6 +80,55 @@ body { font: 400 16px/1.2 var(--sans); }
     s.style.top = ( ( i + Math.random() ) / n * 97 ).toFixed( 2 ) + '%';   // spread evenly down the whole page
     field.appendChild( s );
   }
+
+  /* Parallax: each word scrolls at its own speed, bigger words (closer) faster than small ones (further away).
+     Words in the first screen start at their place; further down, a word sits at its place when it crosses
+     the middle of the screen. */
+  if ( window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches ) return;
+  var spans = Array.prototype.slice.call( field.children ), items = [];
+  function measure() {
+    var fy = field.getBoundingClientRect().top + window.scrollY;
+    items = spans.map( function ( el ) {
+      var size = parseFloat( el.style.fontSize );
+      el.style.transform = '';
+      return { el: el, top: fy + el.offsetTop, k: 0.6 + ( size - 14 ) / 70 * 0.9 };   // 14px: 0.6, 84px: 1.5
+    } );
+    place();
+  }
+  function place() {
+    var sy = window.scrollY, mid = window.innerHeight / 2;
+    items.forEach( function ( it ) {
+      var r = Math.min( it.top, mid );
+      it.el.style.transform = 'translate3d(0,' + ( ( it.top - sy - r ) * ( it.k - 1 ) ).toFixed( 1 ) + 'px,0)';
+    } );
+  }
+  window.addEventListener( 'scroll', place, { passive: true } );
+  window.addEventListener( 'resize', measure );
+  measure();
+} )();
+
+/* Smooth scroll for the mouse wheel / trackpad: the page eases towards the target instead of jumping.
+   Touch, keyboard and the scrollbar keep native scrolling. Off under prefers-reduced-motion. */
+( function () {
+  if ( window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches ) return;
+  if ( ! window.matchMedia( '(hover: hover) and (pointer: fine)' ).matches ) return;
+  var EASE = 0.09;                     // share of the remaining distance covered per frame
+  var y = window.scrollY, target = y, raf = 0;
+  function max() { return document.documentElement.scrollHeight - window.innerHeight; }
+  function step() {
+    y += ( target - y ) * EASE;
+    if ( Math.abs( target - y ) < 0.5 ) y = target;
+    window.scrollTo( 0, y );
+    raf = y === target ? 0 : requestAnimationFrame( step );
+  }
+  window.addEventListener( 'wheel', function ( e ) {
+    if ( e.ctrlKey || e.defaultPrevented ) return;   // pinch zoom
+    e.preventDefault();
+    if ( ! raf ) y = target = window.scrollY;      // pick up any native scroll since the last glide
+    var d = e.deltaY * ( e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? window.innerHeight : 1 );
+    target = Math.max( 0, Math.min( max(), target + d ) );
+    if ( ! raf ) raf = requestAnimationFrame( step );
+  }, { passive: false } );
 } )();
 
 /**
@@ -89,7 +139,7 @@ body { font: 400 16px/1.2 var(--sans); }
  *   mouse: the pointer rests within 8px for 1s (moving, scrolling or leaving the window ends the spot; after a
  *          scroll the mouse has to move again before the next spot);
  *   touch: the same element sits in the middle of the screen for 2s without the page scrolling.
- * Spots are pinned to the page: they scroll with it.
+ * Spots are pinned to the nearest word, so they move with its parallax.
  * Spots stay until the page is left. The fixed "Delete heatmap" button (shown once there is a spot) clears them.
  * Off under prefers-reduced-motion.
  */
@@ -99,7 +149,7 @@ body { font: 400 16px/1.2 var(--sans); }
 
   var MOUSE_MS = 1000, MOUSE_PX = 8;
   var TOUCH_MS = 2000, TOUCH_PX = 24, TOUCH_TICK = 200;
-  var FULL_MS = 30000;               // halo keeps growing and darkening for 30s on one spot
+  var FULL_MS = 10000;               // halo keeps growing and darkening for 10s on one spot
   var DOT = 3, HALO = 18, HALO_GROW = 110, LINE_MS = 700, FADE_MS = 600;
 
   var canvas = document.createElement( 'canvas' );
@@ -108,16 +158,27 @@ body { font: 400 16px/1.2 var(--sans); }
   var ctx = canvas.getContext( '2d' );
   var spots = [], raf = 0, dpr = 1, settleUntil = 0, btn;
 
-  var haloImg = ( function () {   // one soft white disc, scaled per spot
-    var r = 96, c = document.createElement( 'canvas' );
-    c.width = c.height = r * 2;
-    var g = c.getContext( '2d' ), grad = g.createRadialGradient( r, r, 0, r, r, r );
-    grad.addColorStop( 0, 'rgba(255,255,255,1)' );
-    grad.addColorStop( 0.35, 'rgba(255,255,255,.55)' );
-    grad.addColorStop( 1, 'rgba(255,255,255,0)' );
-    g.fillStyle = grad; g.fillRect( 0, 0, c.width, c.height );
-    return c;
-  } )();
+  // Halo colours, sampled from the reference gradient: red at the centre, then orange, pink and light blue.
+  // The halo reveals them as it grows: a young spot is only red, a full one shows the whole gradient.
+  var COLORS = [ [ 255, 114, 101 ], [ 255, 207, 159 ], [ 255, 226, 234 ], [ 211, 241, 255 ] ];
+  var DOT_COLOR = '#000', LINE_COLOR = '#000';
+  var EDGE = 0.75;                     // share of the radius that carries colour; the rest fades out
+
+  function colorAt( t ) {              // t from 0 (red) to 1 (light blue)
+    var x = Math.max( 0, Math.min( 1, t ) ) * ( COLORS.length - 1 ), i = Math.min( COLORS.length - 2, Math.floor( x ) ), k = x - i;
+    var a = COLORS[ i ], b = COLORS[ i + 1 ];
+    return [ 0, 1, 2 ].map( function ( n ) { return Math.round( a[ n ] + ( b[ n ] - a[ n ] ) * k ); } );
+  }
+  function halo( x, y, R, g ) {        // g: growth from 0 to 1, how much of the gradient is shown
+    var grad = ctx.createRadialGradient( x, y, 0, x, y, R ), reach = Math.max( 0.001, g ), last;
+    for ( var n = 0; n <= 8; n++ ) {
+      last = colorAt( reach * n / 8 );
+      grad.addColorStop( EDGE * n / 8, 'rgb(' + last.join( ',' ) + ')' );
+    }
+    grad.addColorStop( 1, 'rgba(' + last.join( ',' ) + ',0)' );
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.arc( x, y, R, 0, Math.PI * 2 ); ctx.fill();
+  }
 
   function start() {
     document.body.appendChild( canvas );
@@ -138,12 +199,24 @@ body { font: 400 16px/1.2 var(--sans); }
   if ( document.readyState === 'loading' ) document.addEventListener( 'DOMContentLoaded', start, { once: true } ); else start();
 
   /* ---------- Spots ---------- */
-  // Spots are pinned to the page: they scroll up and down with it.
+  // Each spot is pinned to the nearest word, so it travels with that word's parallax.
+  var words = Array.prototype.slice.call( document.querySelectorAll( '.field span' ) );
+  function nearestWord( x, y ) {
+    var best = null, bd = Infinity;
+    words.forEach( function ( w ) {
+      var r = w.getBoundingClientRect();
+      var dx = Math.max( r.left - x, 0, x - r.right ), dy = Math.max( r.top - y, 0, y - r.bottom ), d = dx * dx + dy * dy;
+      if ( d < bd ) { bd = d; best = w; }
+    } );
+    return best;
+  }
   function addSpot( x, y, already ) {
     var el = document.elementFromPoint( x, y );
     if ( el && el.closest( '.heat-clear, .back' ) ) return null;
-    var now = performance.now();
-    var s = { px: x + window.scrollX, py: y + window.scrollY, born: now, start: now - already, ms: already, live: true, gone: 0 };
+    var w = nearestWord( x, y );
+    if ( ! w ) return null;
+    var r = w.getBoundingClientRect(), now = performance.now();
+    var s = { w: w, dx: x - r.left, dy: y - r.top, born: now, start: now - already, ms: already, live: true, gone: 0 };
     spots.push( s );
     btn.classList.add( 'is-on' );
     kick();
@@ -155,7 +228,7 @@ body { font: 400 16px/1.2 var(--sans); }
     s.live = false;
     kick();
   }
-  function where( s ) { return { x: s.px - window.scrollX, y: s.py - window.scrollY }; }
+  function where( s ) { var r = s.w.getBoundingClientRect(); return { x: r.left + s.dx, y: r.top + s.dy }; }
   function ease( t ) { return 1 - Math.pow( 1 - t, 3 ); }
 
   /* ---------- Drawing ---------- */
@@ -176,7 +249,7 @@ body { font: 400 16px/1.2 var(--sans); }
     function fadeOf( s ) { return s.gone ? Math.max( 0, 1 - ( now - s.gone ) / FADE_MS ) : 1; }
 
     // Lines: each spot to the one before it, drawing itself in from the older spot.
-    ctx.strokeStyle = '#fff';
+    ctx.strokeStyle = LINE_COLOR;
     ctx.lineWidth = 1;
     ctx.lineCap = 'round';
     for ( var i = 1; i < spots.length; i++ ) {
@@ -185,7 +258,7 @@ body { font: 400 16px/1.2 var(--sans); }
       var t = Math.min( 1, ( now - spots[ i ].born ) / LINE_MS );
       if ( t < 1 ) busy = true;
       var k = ease( t );
-      ctx.globalAlpha = 0.7 * Math.min( fadeOf( spots[ i - 1 ] ), fadeOf( spots[ i ] ) );
+      ctx.globalAlpha = Math.min( fadeOf( spots[ i - 1 ] ), fadeOf( spots[ i ] ) );
       ctx.beginPath();
       ctx.moveTo( a.x, a.y );
       ctx.lineTo( a.x + ( b.x - a.x ) * k, a.y + ( b.y - a.y ) * k );
@@ -201,10 +274,10 @@ body { font: 400 16px/1.2 var(--sans); }
       var g = Math.sqrt( Math.min( 1, Math.max( 0, ( ms - MOUSE_MS ) / ( FULL_MS - MOUSE_MS ) ) ) );
       var appear = ease( Math.min( 1, ( now - s.born ) / 400 ) ), f = fadeOf( s );
       var R = ( HALO + HALO_GROW * g ) * ( 0.6 + 0.4 * appear );
-      ctx.globalAlpha = ( 0.12 + 0.78 * g ) * appear * f;
-      ctx.drawImage( haloImg, p.x - R, p.y - R, R * 2, R * 2 );
+      ctx.globalAlpha = ( 0.6 + 0.4 * g ) * appear * f;
+      halo( p.x, p.y, R, g * g );   // colours arrive linearly in time: red first, light blue at the end
       ctx.globalAlpha = f;
-      ctx.fillStyle = '#fff';
+      ctx.fillStyle = DOT_COLOR;
       ctx.beginPath();
       ctx.arc( p.x, p.y, DOT * appear, 0, Math.PI * 2 );
       ctx.fill();
@@ -228,7 +301,7 @@ body { font: 400 16px/1.2 var(--sans); }
     window.addEventListener( 'scroll', function () {
       clearTimeout( timer ); timer = 0;
       freeze( cur ); cur = null;
-    }, { passive: true, capture: true } );
+    }, { passive: true } );
     document.documentElement.addEventListener( 'mouseleave', function () { end(); ox = oy = -1; } );
     document.addEventListener( 'visibilitychange', function () { if ( document.hidden ) end(); } );
   }
