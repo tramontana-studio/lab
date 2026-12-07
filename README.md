@@ -8,3 +8,4 @@ Overview page: [`index.html`](index.html), live at https://tramontana-studio.git
 | --- | --- |
 | [videologo](videologo/) | Browser tool that turns a video into a 1080 × 1920 clip with the animated tramontana logo and Trapani wind data |
 | [text warp/wrap](text-wrap/) | Browser tool that fits text into an editable vector shape (warp or wrap) and exports SVG or PDF outlines |
+| [heatmap](heatmap/) | Live heat effect: where the pointer rests, a dot and a growing blurred halo appear, joined to the previous spot by a line |
