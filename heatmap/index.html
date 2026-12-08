@@ -68,10 +68,11 @@ html.mouse-nav { overflow: hidden; }
 <script>
 /* Random words, new positions on every visit, spread evenly over the whole page (jittered grid). */
 ( function () {
-  var WORDS = ( 'wind tramontana salt island harbour lighthouse noon shadow lemon tide stone window ' +
-    'paper signal orbit whisper archive marble ferry compass horizon pepper linen thunder ' +
-    'balcony olive glass ember quiet market static bridge echo velvet copper drift ' +
-    'cloud anchor letter garden morning silence rope chalk swallow mirror' ).split( ' ' );
+  var WORDS = ( 'island shore cliff cove reef lagoon harbour lighthouse peninsula archipelago ' +   // island
+    'sea tide wave swell surf foam salt current undertow horizon depth spray ' +                        // sea
+    'wind gust breeze gale tramontana mistral sirocco squall draft whirl ' +                            // wind
+    'weather cloud rain storm thunder fog mist drizzle sunlight haze frost ' +                          // weather
+    'stone pebble rock boulder granite basalt marble shingle limestone flint' ).split( ' ' );            // stones
   var field = document.getElementById( 'field' );
   var cols = 10, rows = 10;            // 100 cells over 3 x 3 screens, one word each
   for ( var r = 0; r < rows; r++ ) for ( var c = 0; c < cols; c++ ) {
