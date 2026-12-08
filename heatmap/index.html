@@ -164,7 +164,8 @@ html.mouse-nav { overflow: hidden; }
   var spots = [], raf = 0, dpr = 1, settleUntil = 0, btn;
 
   // Halo colours, sampled from the reference gradient: red at the centre, then orange, pink and light blue.
-  // The halo reveals them as it grows: a young spot is only red, a full one shows the whole gradient.
+  // The halo reveals them as it grows: a young spot is only light blue; pink, orange and finally red appear
+  // from the centre outwards, and a full spot shows the whole gradient.
   var COLORS = [ [ 255, 114, 101 ], [ 255, 207, 159 ], [ 255, 226, 234 ], [ 211, 241, 255 ] ];
   var DOT_COLOR = '#000', LINE_COLOR = '#000';
   var EDGE = 0.75;                     // share of the radius that carries colour; the rest fades out
@@ -177,7 +178,7 @@ html.mouse-nav { overflow: hidden; }
   function halo( x, y, R, g ) {        // g: growth from 0 to 1, how much of the gradient is shown
     var grad = ctx.createRadialGradient( x, y, 0, x, y, R ), reach = Math.max( 0.001, g ), last;
     for ( var n = 0; n <= 8; n++ ) {
-      last = colorAt( reach * n / 8 );
+      last = colorAt( 1 - reach * ( 1 - n / 8 ) );   // edge always light blue, centre goes blue -> red
       grad.addColorStop( EDGE * n / 8, 'rgb(' + last.join( ',' ) + ')' );
     }
     grad.addColorStop( 1, 'rgba(' + last.join( ',' ) + ',0)' );
@@ -264,7 +265,7 @@ html.mouse-nav { overflow: hidden; }
       var appear = ease( Math.min( 1, ( now - s.born ) / 400 ) ), f = fadeOf( s );
       var R = ( HALO + HALO_GROW * g * g ) * ( 0.6 + 0.4 * appear );   // starts small, grows steadily
       ctx.globalAlpha = ( 0.6 + 0.4 * g ) * appear * f;
-      halo( p.x, p.y, R, g * g );   // colours arrive linearly in time: red first, light blue at the end
+      halo( p.x, p.y, R, g * g );   // colours arrive linearly in time: light blue first, red at the end
       dots.push( { x: p.x, y: p.y, r: DOT * appear, f: f } );
     }
 
