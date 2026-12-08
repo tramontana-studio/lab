@@ -202,9 +202,12 @@ html { touch-action: none; -webkit-user-select: none; user-select: none; -webkit
   if ( window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches ) return;
 
   var MOUSE_MS = 1000, MOUSE_PX = 8;
-  var TOUCH_MS = 150, TOUCH_PX = 10, TAP_MS = 1200;   // a tap counts as 1.2s of resting
-  var FULL_MS = 10000;               // halo keeps growing and darkening for 10s on one spot
-  var DOT = 3, HALO = 6, HALO_GROW = 122, LINE_MS = 700, FADE_MS = 600;
+  var TOUCH_MS = 150, TOUCH_PX = 10, TAP_MS = 400;    // a tap counts as 0.4s of holding
+  var FINE = window.matchMedia( '(hover: hover) and (pointer: fine)' ).matches;
+  // Mouse: the halo starts small and grows for 10s. Touch: it starts big enough to show around the fingertip,
+  // grows faster (full after 3s of holding) and gets bigger.
+  var FULL_MS = FINE ? 10000 : 4000;
+  var DOT = 3, HALO = FINE ? 6 : 34, HALO_GROW = FINE ? 122 : 186, LINE_MS = 700, FADE_MS = 600;
 
   var canvas = document.createElement( 'canvas' );
   canvas.className = 'heat';
@@ -249,7 +252,7 @@ html { touch-action: none; -webkit-user-select: none; user-select: none; -webkit
     document.body.appendChild( btn );
     window.addEventListener( 'cam', kick );
     window.addEventListener( 'resize', kick );
-    if ( window.matchMedia( '(hover: hover) and (pointer: fine)' ).matches ) trackMouse(); else trackTouch();
+    if ( FINE ) trackMouse(); else trackTouch();
   }
   if ( document.readyState === 'loading' ) document.addEventListener( 'DOMContentLoaded', start, { once: true } ); else start();
 
