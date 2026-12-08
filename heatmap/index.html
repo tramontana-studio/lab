@@ -32,10 +32,11 @@ body { font: 400 16px/1.2 var(--sans); }
 .back svg { display: block; }
 .back:hover, .back:focus-visible { opacity: .6; }
 
-/* the words: scattered at random over a page 3 screens wide and 3 screens tall */
-.field { position: relative; width: 300vw; height: 300vh; overflow: hidden; }
-/* with a mouse, the view follows the pointer (see the script); no scrollbars, no wheel */
-html.mouse-nav { overflow: hidden; }
+/* the words: scattered at random over a field 3 screens wide and 3 screens tall. The page itself never
+   scrolls: the field is moved with a transform (mouse: follows the pointer; touch: drag with momentum). */
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+html { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.field { position: fixed; top: 0; left: 0; width: 300vw; height: 300vh; overflow: hidden; will-change: transform; }
 .field span { position: absolute; white-space: nowrap; letter-spacing: .01em; will-change: transform; }
 
 /* live heat effect: one viewport canvas over the words. Multiply blend: the coloured halo tints the page
@@ -85,17 +86,27 @@ html.mouse-nav { overflow: hidden; }
   }
 } )();
 
-/* Navigation and parallax.
-   Mouse: the view follows the pointer: pointer at the left edge shows the far left of the page, at the bottom
+/* Navigation and parallax. The view is a camera over the field; window.__cam holds its position and a
+   'cam' event fires whenever it moves.
+   Mouse: the view follows the pointer: pointer at the left edge shows the far left of the field, at the bottom
    the bottom, and the view glides there. Resting the mouse stops it. The wheel does nothing.
-   Touch: the page scrolls natively in both directions.
+   Touch: drag to move around; the view keeps gliding after the finger lifts and slows down (momentum).
+   A touch that stays within DEAD px is not a drag (it is a tap or a hold, see the heat effect).
    Parallax: each word moves at its own speed, bigger words (closer) faster than small ones (further away);
    a word sits at its place when it crosses the middle of the screen. */
 ( function () {
   var reduce = window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
   var mouse = window.matchMedia( '(hover: hover) and (pointer: fine)' ).matches;
+  var DEAD = 10, FRICTION = 0.94, EASE = reduce ? 1 : 0.1;
   var field = document.getElementById( 'field' );
   var spans = Array.prototype.slice.call( field.children ), items = [];
+  var cam = window.__cam = { x: 0, y: 0 };
+  var tx = 0, ty = 0, vx = 0, vy = 0, raf = 0, mode = 'ease';   // 'ease': glide to tx/ty; 'coast': momentum
+
+  function maxX() { return Math.max( 0, field.offsetWidth - window.innerWidth ); }
+  function maxY() { return Math.max( 0, field.offsetHeight - window.innerHeight ); }
+  function clampX( v ) { return Math.max( 0, Math.min( maxX(), v ) ); }
+  function clampY( v ) { return Math.max( 0, Math.min( maxY(), v ) ); }
 
   function measure() {
     items = spans.map( function ( el ) {
@@ -103,39 +114,76 @@ html.mouse-nav { overflow: hidden; }
       return { el: el, x: el.offsetLeft + el.offsetWidth / 2, y: el.offsetTop + el.offsetHeight / 2,
         k: 0.6 + ( parseFloat( el.style.fontSize ) - 14 ) / 70 * 0.9 };   // 14px: 0.6, 84px: 1.5
     } );
-    place();
+    cam.x = tx = clampX( cam.x ); cam.y = ty = clampY( cam.y );
+    render();
   }
-  function place() {
-    if ( reduce ) return;
-    var sx = window.scrollX, sy = window.scrollY, mx = window.innerWidth / 2, my = window.innerHeight / 2;
-    items.forEach( function ( it ) {
-      var tx = ( it.x - sx - mx ) * ( it.k - 1 ), ty = ( it.y - sy - my ) * ( it.k - 1 );
-      it.el.style.transform = 'translate3d(' + tx.toFixed( 1 ) + 'px,' + ty.toFixed( 1 ) + 'px,0)';
-    } );
+  function render() {
+    field.style.transform = 'translate3d(' + ( -cam.x ).toFixed( 1 ) + 'px,' + ( -cam.y ).toFixed( 1 ) + 'px,0)';
+    if ( ! reduce ) {
+      var mx = window.innerWidth / 2, my = window.innerHeight / 2;
+      items.forEach( function ( it ) {
+        var px = ( it.x - cam.x - mx ) * ( it.k - 1 ), py = ( it.y - cam.y - my ) * ( it.k - 1 );
+        it.el.style.transform = 'translate3d(' + px.toFixed( 1 ) + 'px,' + py.toFixed( 1 ) + 'px,0)';
+      } );
+    }
+    window.dispatchEvent( new Event( 'cam' ) );
   }
-  window.addEventListener( 'scroll', place, { passive: true } );
-  window.addEventListener( 'resize', measure );
-  measure();
-
-  if ( ! mouse ) return;
-  document.documentElement.classList.add( 'mouse-nav' );
-  window.addEventListener( 'wheel', function ( e ) { if ( ! e.ctrlKey ) e.preventDefault(); }, { passive: false } );   // pinch zoom still works
-  var EASE = reduce ? 1 : 0.1;         // share of the remaining distance covered per frame
-  function maxX() { return document.documentElement.scrollWidth - window.innerWidth; }
-  function maxY() { return document.documentElement.scrollHeight - window.innerHeight; }
-  var x = maxX() / 2, y = maxY() / 2, tx = x, ty = y, raf = 0;   // start in the middle of the page
-  window.scrollTo( x, y );
   function step() {
-    x += ( tx - x ) * EASE; y += ( ty - y ) * EASE;
-    if ( Math.abs( tx - x ) < 0.5 && Math.abs( ty - y ) < 0.5 ) { x = tx; y = ty; }
-    window.scrollTo( x, y );
-    raf = x === tx && y === ty ? 0 : requestAnimationFrame( step );
+    raf = 0;
+    if ( mode === 'ease' ) {
+      cam.x += ( tx - cam.x ) * EASE; cam.y += ( ty - cam.y ) * EASE;
+      if ( Math.abs( tx - cam.x ) < 0.3 && Math.abs( ty - cam.y ) < 0.3 ) { cam.x = tx; cam.y = ty; }
+      else raf = requestAnimationFrame( step );
+    } else {
+      cam.x = clampX( cam.x + vx ); cam.y = clampY( cam.y + vy );
+      vx *= FRICTION; vy *= FRICTION;
+      if ( Math.abs( vx ) > 0.1 || Math.abs( vy ) > 0.1 ) raf = requestAnimationFrame( step );
+    }
+    render();
   }
-  document.addEventListener( 'mousemove', function ( e ) {
-    var fx = Math.max( 0, Math.min( 1, e.clientX / window.innerWidth ) ), fy = Math.max( 0, Math.min( 1, e.clientY / window.innerHeight ) );
-    tx = fx * maxX(); ty = fy * maxY();
-    if ( ! raf ) raf = requestAnimationFrame( step );
-  }, { passive: true } );
+  function go() { if ( ! raf ) raf = requestAnimationFrame( step ); }
+
+  window.addEventListener( 'resize', measure );
+  window.addEventListener( 'wheel', function ( e ) { if ( ! e.ctrlKey ) e.preventDefault(); }, { passive: false } );
+  measure();
+  cam.x = tx = maxX() / 2; cam.y = ty = maxY() / 2;   // start in the middle of the field
+  render();
+
+  if ( mouse ) {
+    document.addEventListener( 'mousemove', function ( e ) {
+      var fx = Math.max( 0, Math.min( 1, e.clientX / window.innerWidth ) ), fy = Math.max( 0, Math.min( 1, e.clientY / window.innerHeight ) );
+      tx = fx * maxX(); ty = fy * maxY(); mode = 'ease';
+      go();
+    }, { passive: true } );
+    return;
+  }
+
+  // Touch: one finger drags. Velocity is averaged over the last few moves for a smooth release.
+  var id = null, sx = 0, sy = 0, lx = 0, ly = 0, lt = 0, dragging = false;
+  document.addEventListener( 'pointerdown', function ( e ) {
+    if ( id !== null || ( e.target.closest && e.target.closest( 'a, button' ) ) ) return;
+    id = e.pointerId; sx = lx = e.clientX; sy = ly = e.clientY; lt = performance.now(); dragging = false;
+    vx = vy = 0;
+    if ( raf ) { cancelAnimationFrame( raf ); raf = 0; }   // a touch stops the glide
+  } );
+  document.addEventListener( 'pointermove', function ( e ) {
+    if ( e.pointerId !== id ) return;
+    if ( ! dragging && Math.hypot( e.clientX - sx, e.clientY - sy ) > DEAD ) dragging = true;   // the view then follows from where the finger went down
+    if ( ! dragging ) return;
+    var now = performance.now(), dt = Math.max( 1, now - lt ), dx = e.clientX - lx, dy = e.clientY - ly;
+    cam.x = clampX( cam.x - dx ); cam.y = clampY( cam.y - dy );
+    var k = Math.min( 1, dt / 40 );                     // smoothed velocity, in px per 16ms frame
+    vx = vx * ( 1 - k ) + ( -dx / dt * 16 ) * k; vy = vy * ( 1 - k ) + ( -dy / dt * 16 ) * k;
+    lx = e.clientX; ly = e.clientY; lt = now;
+    render();
+  } );
+  function up( e ) {
+    if ( e.pointerId !== id ) return;
+    id = null;
+    if ( dragging && ! reduce && performance.now() - lt < 80 ) { mode = 'coast'; go(); }   // still moving when lifted
+  }
+  document.addEventListener( 'pointerup', up );
+  document.addEventListener( 'pointercancel', up );
 } )();
 
 /**
@@ -144,7 +192,7 @@ html.mouse-nav { overflow: hidden; }
  * Where the visitor stays, a small dot appears with a blurred halo around it; the longer they stay, the darker
  * and bigger the halo gets. Each new spot is joined to the previous one by a line that draws itself in.
  *   mouse: the pointer rests within 8px for 1s (moving or leaving the window ends the spot);
- *   touch: the same element sits in the middle of the screen for 2s without the page scrolling.
+ *   touch: a finger held still grows a spot the same way; a quick tap leaves a small one; a drag moves the view.
  * Spots are pinned to the nearest word, so they move with its parallax.
  * Spots stay until the page is left. The fixed "Delete heatmap" button (shown once there is a spot) clears them.
  * Off under prefers-reduced-motion.
@@ -154,7 +202,7 @@ html.mouse-nav { overflow: hidden; }
   if ( window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches ) return;
 
   var MOUSE_MS = 1000, MOUSE_PX = 8;
-  var TOUCH_MS = 2000, TOUCH_PX = 24, TOUCH_TICK = 200;
+  var TOUCH_MS = 150, TOUCH_PX = 10, TAP_MS = 1200;   // a tap counts as 1.2s of resting
   var FULL_MS = 10000;               // halo keeps growing and darkening for 10s on one spot
   var DOT = 3, HALO = 6, HALO_GROW = 122, LINE_MS = 700, FADE_MS = 600;
 
@@ -199,7 +247,7 @@ html.mouse-nav { overflow: hidden; }
       kick();
     } );
     document.body.appendChild( btn );
-    window.addEventListener( 'scroll', kick, { passive: true } );
+    window.addEventListener( 'cam', kick );
     window.addEventListener( 'resize', kick );
     if ( window.matchMedia( '(hover: hover) and (pointer: fine)' ).matches ) trackMouse(); else trackTouch();
   }
@@ -315,24 +363,27 @@ html.mouse-nav { overflow: hidden; }
     document.addEventListener( 'visibilitychange', function () { if ( document.hidden ) end(); } );
   }
 
-  /* ---------- Touch: the same element stays in the middle of the screen ---------- */
+  /* ---------- Touch: tap or hold ---------- */
+  // A finger that stays put (within TOUCH_PX) for TOUCH_MS starts a spot, which grows while the finger stays,
+  // like a resting mouse. A quick tap leaves a small fresh spot. A drag moves the view instead (see above).
   function trackTouch() {
-    var el = null, first = 0, sx = 0, sy = 0, cur = null, touching = false;
-    function end() { freeze( cur ); cur = null; el = null; }
-    document.addEventListener( 'touchstart', function () { touching = true; }, { passive: true } );
-    document.addEventListener( 'touchend', function () { touching = false; }, { passive: true } );
-    setInterval( function () {
-      if ( document.hidden || touching ) { end(); return; }
-      var cx = window.innerWidth / 2, cy = window.innerHeight / 2, now = performance.now();
-      var hit = document.elementFromPoint( cx, cy ), x = window.scrollX, y = window.scrollY;
-      if ( hit === canvas ) return;
-      if ( ! hit || hit !== el || Math.abs( y - sy ) > TOUCH_PX || Math.abs( x - sx ) > TOUCH_PX ) {
-        end();
-        el = hit; first = now; sx = x; sy = y;
-        return;
-      }
-      if ( ! cur && now - first >= TOUCH_MS ) cur = addSpot( cx, cy, now - first );
-    }, TOUCH_TICK );
+    var id = null, sx = 0, sy = 0, timer = 0, cur = null;
+    function end() { clearTimeout( timer ); timer = 0; freeze( cur ); cur = null; id = null; }
+    document.addEventListener( 'pointerdown', function ( e ) {
+      if ( id !== null || ( e.target.closest && e.target.closest( 'a, button' ) ) ) return;
+      id = e.pointerId; sx = e.clientX; sy = e.clientY;
+      timer = setTimeout( function () { timer = 0; cur = addSpot( sx, sy, MOUSE_MS ); }, TOUCH_MS );
+    } );
+    document.addEventListener( 'pointermove', function ( e ) {
+      if ( e.pointerId !== id || Math.hypot( e.clientX - sx, e.clientY - sy ) <= TOUCH_PX ) return;
+      end();   // it is a drag
+    } );
+    document.addEventListener( 'pointerup', function ( e ) {
+      if ( e.pointerId !== id ) return;
+      if ( timer ) { clearTimeout( timer ); timer = 0; cur = addSpot( sx, sy, MOUSE_MS + TAP_MS ); }   // quick tap: a small blue spot
+      end();
+    } );
+    document.addEventListener( 'pointercancel', function ( e ) { if ( e.pointerId === id ) end(); } );
     document.addEventListener( 'visibilitychange', function () { if ( document.hidden ) end(); } );
   }
 } )();

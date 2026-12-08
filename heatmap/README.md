@@ -7,10 +7,10 @@ Open `index.html` in a browser. No build step, no install.
 ## What it does
 
 - **Mouse**: when the pointer rests (within 8 px) for 1 second, a small dot appears with a blurred halo around it. The longer the pointer stays, the stronger and larger the halo gets, for about 10 seconds. Moving or leaving the window ends the spot.
-- **Touch**: the same happens when the same element sits in the middle of the screen for 2 seconds without the page scrolling.
+- **Touch**: touch and hold grows a spot the same way, for as long as the finger stays; a quick tap leaves a small blue spot.
 - **Trail**: spots stay. Each new spot is joined to the previous one by a thin line that draws itself in.
 - **Look**: the halo reveals a radial gradient as it grows: a new spot is only light blue, then pink, orange and finally red appear at its centre as it grows. It is drawn with `mix-blend-mode: multiply` so the words stay readable through it. The centre dot and the line are black.
-- **Navigation**: with a mouse there is no scrolling: the view follows the pointer (pointer at the left edge shows the far left of the page, at the bottom the bottom) and glides there. The wheel is off. On touch screens the page scrolls normally in both directions.
+- **Navigation**: with a mouse there is no scrolling: the view follows the pointer (pointer at the left edge shows the far left of the page, at the bottom the bottom) and glides there. The wheel is off. On touch screens you drag to move around, and the view glides on with momentum after the finger lifts.
 - **Delete heatmap**: a small pill at the bottom right, shown after the first dot, clears all spots.
 - **Parallax**: the words move at different speeds, bigger words faster than small ones. Each spot is pinned to its nearest word, so the dots and lines move with the words.
 - Off under `prefers-reduced-motion`.
